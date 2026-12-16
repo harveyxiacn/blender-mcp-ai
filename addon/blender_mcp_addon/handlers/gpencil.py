@@ -356,7 +356,7 @@ def handle_modifier(params: dict[str, Any]) -> dict[str, Any]:
     gpencil_name = params.get("gpencil_name", "")
     modifier_type = params.get("modifier_type", "SMOOTH")
     modifier_name = params.get("modifier_name")
-    settings = params.get("settings", {})
+    settings = params.get("settings") or {}
 
     obj = bpy.data.objects.get(gpencil_name)
     if not obj or obj.type not in ("GPENCIL", "GREASEPENCIL"):
@@ -391,8 +391,20 @@ def handle_modifier(params: dict[str, Any]) -> dict[str, Any]:
 
     mod_type = mod_map.get(modifier_type, "GP_SMOOTH")
 
-    # Add modifier
-    mod = obj.grease_pencil_modifiers.new(name=modifier_name or "", type=mod_type)
+    # Add modifier. Blender 4.3+/5.x (GPv3, GREASEPENCIL) uses obj.modifiers
+    # with GREASE_PENCIL_* identifiers; legacy GPENCIL uses grease_pencil_modifiers.
+    if obj.type == "GREASEPENCIL" or not hasattr(obj, "grease_pencil_modifiers"):
+        v3_type = mod_type.replace("GP_", "GREASE_PENCIL_", 1)
+        v3_type = {"GREASE_PENCIL_THICK": "GREASE_PENCIL_THICKNESS"}.get(v3_type, v3_type)
+        try:
+            mod = obj.modifiers.new(name=modifier_name or "", type=v3_type)
+        except Exception as e:
+            return {
+                "success": False,
+                "error": {"code": "MODIFIER_ERROR", "message": f"{v3_type}: {e}"},
+            }
+    else:
+        mod = obj.grease_pencil_modifiers.new(name=modifier_name or "", type=mod_type)
 
     # Apply settings
     for key, value in settings.items():

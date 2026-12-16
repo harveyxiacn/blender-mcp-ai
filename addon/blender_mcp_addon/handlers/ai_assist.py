@@ -8,6 +8,8 @@ from typing import Any
 
 import bpy
 
+from .compat import set_bsdf_input
+
 
 def handle_describe_scene(params: dict[str, Any]) -> dict[str, Any]:
     """Describe scene"""
@@ -345,14 +347,14 @@ def handle_auto_material(params: dict[str, Any]) -> dict[str, Any]:
         elif any(word in desc_lower for word in ["glass", "transparent"]):
             bsdf.inputs["Metallic"].default_value = 0.0
             bsdf.inputs["Roughness"].default_value = 0.0
-            bsdf.inputs["Transmission"].default_value = 1.0
+            set_bsdf_input(bsdf, "Transmission", 1.0)
             bsdf.inputs["IOR"].default_value = 1.45
 
         # Plastic
         elif any(word in desc_lower for word in ["plastic"]):
             bsdf.inputs["Metallic"].default_value = 0.0
             bsdf.inputs["Roughness"].default_value = 0.4
-            bsdf.inputs["Specular IOR Level"].default_value = 0.5
+            set_bsdf_input(bsdf, "Specular", 0.5)
 
         # Fabric
         elif any(word in desc_lower for word in ["fabric", "cloth", "cotton"]):
@@ -364,7 +366,7 @@ def handle_auto_material(params: dict[str, Any]) -> dict[str, Any]:
         elif any(word in desc_lower for word in ["skin"]):
             bsdf.inputs["Metallic"].default_value = 0.0
             bsdf.inputs["Roughness"].default_value = 0.5
-            bsdf.inputs["Subsurface Weight"].default_value = 0.3
+            set_bsdf_input(bsdf, "Subsurface", 0.3)
             bsdf.inputs["Base Color"].default_value = (0.8, 0.6, 0.5, 1.0)
 
         # Default

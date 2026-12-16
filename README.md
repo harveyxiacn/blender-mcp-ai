@@ -11,7 +11,7 @@
   <a href="https://github.com/harveyxiacn/blender-mcp-ai/actions"><img src="https://github.com/harveyxiacn/blender-mcp-ai/workflows/CI/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10+">
   <img src="https://img.shields.io/badge/blender-4.x%20%7C%205.x-orange" alt="Blender 4.x / 5.x">
-  <img src="https://img.shields.io/badge/tools-380-brightgreen" alt="380 tools">
+  <img src="https://img.shields.io/badge/tools-388-brightgreen" alt="388 tools">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/harveyxiacn/blender-mcp-ai.svg" alt="License: MIT"></a>
   <a href="https://github.com/harveyxiacn/blender-mcp-ai/issues"><img src="https://img.shields.io/github/issues/harveyxiacn/blender-mcp-ai.svg" alt="Issues"></a>
   <a href="https://github.com/harveyxiacn/blender-mcp-ai/discussions"><img src="https://img.shields.io/github/discussions/harveyxiacn/blender-mcp-ai" alt="Discussions"></a>
@@ -69,13 +69,15 @@ Blender
 
 *A character built end-to-end by the agent — body template, hair, clothing and accessory — then lit and rendered at 1920×1080 through the MCP tools. It is a deliberately simple primitive-based blockout: the point is the round trip, not the polish.*
 
-The point of this project isn't the polish of any single render — it's the **agent ↔ Blender pipeline**: 380 tools, dynamic skill loading to keep the model's context lean, and viewport/render snapshots that let the model review its own work and iterate.
+The point of this project isn't the polish of any single render — it's the **agent ↔ Blender pipeline**: 388 tools, dynamic skill loading to keep the model's context lean, and viewport/render snapshots that let the model review its own work and iterate.
 
 ## Key Features
 
-- **380 MCP tools** across 56 modules — modeling, materials, animation, rendering, rigging, and more
-- **Smart skill loading** — default `skill` profile starts with 38 tools; 12 skill groups activate on demand to keep AI context lean
-- **6 profiles** — from `minimal` (35 tools) to `full` (377 tools)
+- **388 MCP tools** across 58 modules — modeling, materials, animation, rendering, rigging, and more
+- **Natural-language modeling** — describe a scene in English or 中文, review the generated build plan, then build it in one call
+- **Prompt master** — generate and enhance art-direction prompts for image, texture, 3D-model, render and animation targets, then turn them into a Blender modeling brief
+- **Smart skill loading** — default `skill` profile starts with 46 tools; 12 skill groups activate on demand to keep AI context lean
+- **6 profiles** — from `minimal` (43 tools) to `full` (385 tools)
 - **Visual feedback** — `blender_snapshot_viewport` and `blender_snapshot_render_preview` for multimodal AI review loops
 - **Checkpoint system** — named save/restore points before risky operations
 - **Style system** — 8 rendering style presets from Pixel Art to AAA
@@ -164,16 +166,35 @@ renderer and exporters too, select `L4_Cam` and press **F12**, or run
 Running it twice? Pass `--clean` (as above) so the previous run's objects do not
 collide with the new names.
 
+## Natural-Language Modeling & Prompt Master
+
+Describe a scene in English or 中文 and build it, or generate a polished
+art-direction prompt and turn it into a modeling brief:
+
+```text
+blender_nl_build(description="three low-poly pine trees and a red car on a grass ground", auto_scene=True)
+blender_nl_plan(description="一张木桌，上面有一个杯子和一本书")     # review/edit the plan first
+blender_prompt_generate(subject="a weathered treasure chest", target="texture", style="hand_painted")
+blender_prompt_to_modeling_brief(subject="a cozy cottage", style="low_poly", auto_build=True)
+```
+
+The parser is deterministic and local (no extra LLM call). It understands
+counts, colors, materials, sizes, layouts (`in a circle`, `scattered`, `堆叠`),
+relations (`on top of`, `旁边`) and scene keywords (ground, lighting, camera),
+and returns a JSON plan you can edit before building.
+
+**Full guide: [docs/en/NL_MODELING.md](docs/en/NL_MODELING.md)** (中文：[docs/zh/NL_MODELING.md](docs/zh/NL_MODELING.md))
+
 ## Tool Profiles
 
 | Profile | Tools | Use Case |
 |---------|-------|----------|
-| `minimal` | 35 | Core scene/object/utility/export only |
-| `skill` | 38 | **Default** — core + on-demand skill loading |
-| `focused` | 124 | Curated workflow set |
-| `standard` | 186 | Broader daily-use coverage |
-| `extended` | 215 | Adds physics & batch operations |
-| `full` | 377 | Everything |
+| `minimal` | 43 | Core scene/object/utility/export only |
+| `skill` | 46 | **Default** — core + on-demand skill loading |
+| `focused` | 132 | Curated workflow set |
+| `standard` | 194 | Broader daily-use coverage |
+| `extended` | 223 | Adds physics & batch operations |
+| `full` | 385 | Everything |
 
 ## Skill System
 
@@ -195,6 +216,7 @@ All documentation is available in **English** and **中文 (Chinese)**.
 |----------|---------|------|
 | Quick Start | [QUICKSTART](docs/en/QUICKSTART.md) | [快速开始](docs/zh/QUICKSTART.md) |
 | Guided Tour | [TOUR](docs/en/TOUR.md) | [分层演示教程](docs/zh/TOUR.md) |
+| NL Modeling & Prompt Master | [NL_MODELING](docs/en/NL_MODELING.md) | [自然语言建模与提示词](docs/zh/NL_MODELING.md) |
 | Installation | [INSTALLATION](docs/en/INSTALLATION.md) | [安装指南](docs/zh/INSTALLATION.md) |
 | Architecture | [ARCHITECTURE](docs/en/ARCHITECTURE.md) | [架构设计](docs/zh/ARCHITECTURE.md) |
 | API Reference | [API_REFERENCE](docs/en/API_REFERENCE.md) | [API 参考](docs/zh/API_REFERENCE.md) |
@@ -259,13 +281,15 @@ For security concerns, please see [SECURITY.md](SECURITY.md). Do **not** open a 
 
 ![由 AI 通过 MCP 管线端到端生成的风格化角色](examples/aria_hero.png)
 
-*一个由智能体端到端生成的角色 —— 体型模板、头发、服装、配饰全部由 MCP 工具创建，再经打光与 1920×1080 渲染。它是刻意简化的图元搭建，重点在完整回路，而非精细度。* 本项目的价值不在单张渲染的精细度，而在 **agent ↔ Blender 管线**：380 个工具、动态技能加载以精简上下文、以及让模型自审自迭代的视口/渲染截图。
+*一个由智能体端到端生成的角色 —— 体型模板、头发、服装、配饰全部由 MCP 工具创建，再经打光与 1920×1080 渲染。它是刻意简化的图元搭建，重点在完整回路，而非精细度。* 本项目的价值不在单张渲染的精细度，而在 **agent ↔ Blender 管线**：388 个工具、动态技能加载以精简上下文、以及让模型自审自迭代的视口/渲染截图。
 
 ### 核心特性
 
-- **380 个 MCP 工具**，覆盖建模、材质、动画、渲染等全流程
-- **智能工具加载** — 默认 `skill` 配置仅加载 38 个工具，12 个技能组按需激活
-- **6 种配置方案** — 从 `minimal`（35 个工具）到 `full`（377 个工具）
+- **388 个 MCP 工具**，覆盖建模、材质、动画、渲染等全流程
+- **自然语言建模** —— 用中文或英文描述场景，先审阅生成计划，再一键建模
+- **提示词生成大师** —— 生成/增强面向图像、贴图、3D 模型、渲染、动画的提示词，并可转成 Blender 建模任务书
+- **智能工具加载** — 默认 `skill` 配置仅加载 46 个工具，12 个技能组按需激活
+- **6 种配置方案** — 从 `minimal`（43 个工具）到 `full`（385 个工具）
 - **视觉反馈** — 视口截图 + 渲染预览，支持多模态 AI 审查循环
 - **检查点系统** — 高风险操作前的命名存档/还原点
 - **风格系统** — 8 种渲染风格预设（像素风到 3A 级）
@@ -337,6 +361,23 @@ uv run python scripts/demo_tour.py --clean
 或对任意物体调用 `blender_export_fbx`。
 
 重复运行时请带上 `--clean`（如上），否则上一轮的对象会和新的重名冲突。
+
+### 自然语言建模与提示词生成大师
+
+用一句中文或英文描述直接搭场景，或者先生成一段专业的美术提示词，再把它转成建模任务书：
+
+```text
+blender_nl_build(description="三棵低多边形松树和一辆红色汽车，草地地面", auto_scene=True)
+blender_nl_plan(description="一张木桌，上面有一个杯子和一本书")     # 先审阅/修改计划
+blender_prompt_generate(subject="一个风化的宝箱", target="texture", style="hand_painted")
+blender_prompt_to_modeling_brief(subject="一间温馨小屋", style="low_poly", auto_build=True)
+```
+
+解析器完全本地、确定性运行（不额外调用大模型），能识别数量、颜色、材质、尺寸、
+排布（`围成一圈`、`散落`、`堆叠`）、位置关系（`上面`、`旁边`）以及场景关键字
+（地面、灯光、相机），并返回可先修改再执行的 JSON 计划。
+
+**完整指南：[docs/zh/NL_MODELING.md](docs/zh/NL_MODELING.md)**（English：[docs/en/NL_MODELING.md](docs/en/NL_MODELING.md)）
 
 ### 社区
 

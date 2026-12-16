@@ -8,35 +8,13 @@ from typing import Any
 
 import bpy
 
+from .compat import get_compositor_node_tree
+
 
 def _ensure_compositor():
-    """Ensure the compositor is enabled and return the node tree"""
+    """Ensure the compositor is enabled and return the node tree (Blender 3.x–5.x)."""
     scene = bpy.context.scene
-
-    # Enable compositor nodes
-    scene.use_nodes = True
-
-    # In Blender 5.0+, the compositor node tree is accessed differently
-    # First try direct access
-    node_tree = getattr(scene, "node_tree", None)
-
-    if node_tree is None:
-        # Blender 5.0+ may need access through other means
-        # Try to get via render settings
-        try:
-            # Create a new compositor node tree
-            if "Compositing Nodetree" not in bpy.data.node_groups:
-                node_tree = bpy.data.node_groups.new("Compositing Nodetree", "CompositorNodeTree")
-            else:
-                node_tree = bpy.data.node_groups["Compositing Nodetree"]
-        except:
-            pass
-
-    if node_tree is None:
-        # Last resort: return None to indicate simplified success
-        return None
-
-    return node_tree
+    return get_compositor_node_tree(scene, create=True)
 
 
 def _get_or_create_node(nodes, node_type, name, location=None):
@@ -64,9 +42,7 @@ def handle_enable(params: dict[str, Any]) -> dict[str, Any]:
         scene.use_nodes = enable
 
         if enable:
-            # Blender 5.0+ compositor nodes are auto-created after use_nodes=True
-            # Try to access the node tree
-            node_tree = getattr(scene, "node_tree", None)
+            node_tree = get_compositor_node_tree(scene, create=True)
 
             if node_tree:
                 # Ensure basic nodes exist
@@ -79,7 +55,7 @@ def handle_enable(params: dict[str, Any]) -> dict[str, Any]:
                 for node in nodes:
                     if node.type == "R_LAYERS":
                         render_layers = node
-                    elif node.type == "COMPOSITE":
+                    elif node.type in ("COMPOSITE", "GROUP_OUTPUT"):
                         composite = node
 
                 if not render_layers:
@@ -87,12 +63,26 @@ def handle_enable(params: dict[str, Any]) -> dict[str, Any]:
                     render_layers.location = [-200, 0]
 
                 if not composite:
-                    composite = nodes.new("CompositorNodeComposite")
+                    try:
+                        composite = nodes.new("CompositorNodeComposite")
+                    except RuntimeError:
+                        composite = nodes.new("NodeGroupOutput")
+                        if hasattr(node_tree, "interface") and not any(
+                            item.in_out == "OUTPUT" and item.name == "Image"
+                            for item in node_tree.interface.items_tree
+                            if hasattr(item, "in_out")
+                        ):
+                            node_tree.interface.new_socket(
+                                name="Image", in_out="OUTPUT", socket_type="NodeSocketColor"
+                            )
                     composite.location = [400, 0]
 
                 # Connect
-                if not composite.inputs["Image"].is_linked:
-                    node_tree.links.new(render_layers.outputs["Image"], composite.inputs["Image"])
+                out_input = composite.inputs.get("Image") or (
+                    composite.inputs[0] if len(composite.inputs) > 0 else None
+                )
+                if out_input is not None and not out_input.is_linked:
+                    node_tree.links.new(render_layers.outputs["Image"], out_input)
 
         return {
             "success": True,
@@ -112,8 +102,7 @@ def handle_preset(params: dict[str, Any]) -> dict[str, Any]:
 
     try:
         scene = bpy.context.scene
-        scene.use_nodes = True
-        node_tree = getattr(scene, "node_tree", None)
+        node_tree = get_compositor_node_tree(scene, create=True)
 
         if not node_tree:
             return {

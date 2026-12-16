@@ -369,10 +369,15 @@ def _set_smooth_shading(obj) -> None:
 
 
 def _parent_to(child_obj, parent_obj, keep_transform=True) -> None:
-    """Set parent-child relationship"""
-    child_obj.parent = parent_obj
+    """Set parent-child relationship preserving world transform."""
     if keep_transform:
+        bpy.context.view_layer.update()
+        world_mat = child_obj.matrix_world.copy()
+        child_obj.parent = parent_obj
         child_obj.matrix_parent_inverse = parent_obj.matrix_world.inverted()
+        child_obj.matrix_world = world_mat
+    else:
+        child_obj.parent = parent_obj
 
 
 # ==================== Character Creation ====================
@@ -454,29 +459,46 @@ def handle_create_character(params: dict[str, Any]) -> dict[str, Any]:
         sphere_rings = 24
         subdivisions = 2
 
-    # ========== Head ==========
-    head_z = height * (1 - 1 / ratio)
-    head_radius = 0.25 * scale_factor * config["head_scale"][0] * config["face_roundness"]
+    # ========== Unified Vertical Landmarks (foot bottom = 0.0, head top = height) ==========
+    head_diam = height / max(2.2, ratio)
+    head_r_z = head_diam * 0.5
+    head_r_x = head_r_z * (config["head_scale"][0] / max(0.1, config["head_scale"][2])) * config["face_roundness"] * 0.85
+    head_r_y = head_r_z * (config["head_scale"][1] / max(0.1, config["head_scale"][2])) * 0.92
+    head_radius = head_r_z  # Reference radius for facial offsets
+    head_z = height - head_r_z
 
+    non_head_h = max(0.2, height - head_diam)
+    foot_height = non_head_h * 0.08
+    ankle_z = foot_height
+    leg_total = non_head_h * 0.48
+    leg_length = leg_total * 0.5
+    knee_z = ankle_z + leg_length
+    hip_z = ankle_z + leg_total
+    torso_h = non_head_h * 0.40
+    body_z = hip_z + torso_h * 0.5
+    shoulder_z = hip_z + torso_h * 0.92
+
+    # ========== Head ==========
     bpy.ops.mesh.primitive_uv_sphere_add(
         segments=sphere_segments,
         ring_count=sphere_rings,
-        radius=head_radius,
+        radius=1.0,
         location=[0, 0, head_z],
     )
     head = bpy.context.active_object
     head.name = f"{name}_Head"
-    head.scale = list(config["head_scale"])
+    head.scale = [head_r_x, head_r_y, head_r_z]
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     _set_smooth_shading(head)
     _assign_material(head, skin_mat)
     _parent_to(head, root_empty)
     created_parts.append(head.name)
 
-    # ========== Eyes (chibi and anime need large eyes) ==========
-    eye_size = 0.06 * scale_factor * config["eye_size"]
-    eye_y = -head_radius * 0.85
-    eye_z = head_z + head_radius * 0.15
-    eye_spacing = head_radius * 0.35
+    # ========== Eyes (flush with actual head surface, never floating) ==========
+    eye_size = head_r_x * 0.19 * min(1.3, config["eye_size"] * 0.75)
+    eye_y = -head_r_y * 0.92
+    eye_z = head_z + head_r_z * 0.08
+    eye_spacing = head_r_x * 0.36
 
     eye_color = [0.15, 0.08, 0.05, 1.0]
     if athlete and "eye_color" in athlete:
@@ -613,38 +635,38 @@ def handle_create_character(params: dict[str, Any]) -> dict[str, Any]:
     created_parts.append(f"{name}_Hair")
 
     # ========== Body ==========
-    body_z = height * 0.38
-    body_width = config["body_scale"][0] * scale_factor * 0.3 * build_mod["body_width"]
-    body_depth = config["body_scale"][1] * scale_factor * 0.2
-    body_height = config["body_scale"][2] * scale_factor * 0.35
+    body_width = config["body_scale"][0] * scale_factor * 0.26 * build_mod["body_width"]
+    body_depth = config["body_scale"][1] * scale_factor * 0.22
+    body_height = torso_h * 0.5  # half-height for unit-2 primitive_cube_add
 
-    bpy.ops.mesh.primitive_cube_add(location=[0, 0, body_z])
+    bpy.ops.mesh.primitive_cube_add(size=2.0, location=[0, 0, body_z])
     body = bpy.context.active_object
     body.name = f"{name}_Body"
     body.scale = [body_width, body_depth, body_height]
-    # Add subdivision modifier for rounder body
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    # Add subdivision modifier for rounder organic torso
     if subdivisions > 0:
         subsurf = body.modifiers.new("Subdivide", "SUBSURF")
-        subsurf.levels = subdivisions
-        subsurf.render_levels = subdivisions
+        subsurf.levels = max(1, subdivisions)
+        subsurf.render_levels = max(2, subdivisions)
     _set_smooth_shading(body)
     _assign_material(body, skin_mat)
     _parent_to(body, root_empty)
     created_parts.append(f"{name}_Body")
 
     # ========== Arms ==========
-    arm_thickness = config["limb_thickness"] * scale_factor * build_mod["limb_thick"]
-    arm_length = height * 0.2
-    shoulder_z = body_z + body_height * 0.8
+    arm_thickness = max(0.032, config["limb_thickness"] * scale_factor * 0.42 * build_mod["limb_thick"])
+    arm_length = torso_h * 0.56
 
     for side, x_mult in [("R", 1), ("L", -1)]:
-        shoulder_x = x_mult * (body_width + arm_thickness * 0.5)
+        shoulder_x = x_mult * (body_width * 0.92 + arm_thickness * 0.45)
 
-        # Upper arm
+        # Upper arm (overlaps shoulder & elbow smoothly)
         bpy.ops.mesh.primitive_cylinder_add(
+            vertices=20,
             radius=arm_thickness,
-            depth=arm_length,
-            location=[shoulder_x, 0, shoulder_z - arm_length * 0.4],
+            depth=arm_length * 1.06,
+            location=[shoulder_x, 0, shoulder_z - arm_length * 0.48],
         )
         upper_arm = bpy.context.active_object
         upper_arm.name = f"{name}_UpperArm_{side}"
@@ -654,9 +676,10 @@ def handle_create_character(params: dict[str, Any]) -> dict[str, Any]:
 
         # Forearm
         bpy.ops.mesh.primitive_cylinder_add(
-            radius=arm_thickness * 0.85,
-            depth=arm_length * 0.9,
-            location=[shoulder_x, 0, shoulder_z - arm_length * 1.2],
+            vertices=20,
+            radius=arm_thickness * 0.86,
+            depth=arm_length * 0.98,
+            location=[shoulder_x, 0, shoulder_z - arm_length * 1.42],
         )
         forearm = bpy.context.active_object
         forearm.name = f"{name}_Forearm_{side}"
@@ -664,34 +687,36 @@ def handle_create_character(params: dict[str, Any]) -> dict[str, Any]:
         _assign_material(forearm, skin_mat)
         _parent_to(forearm, body)
 
-        # Hand
-        hand_scale = config["hand_scale"]
+        # Hand (proportional palm, not oversized sphere)
+        hand_r = arm_thickness * 0.95 * min(1.15, config["hand_scale"])
         bpy.ops.mesh.primitive_uv_sphere_add(
-            segments=max(8, sphere_segments // 3),
-            ring_count=max(6, sphere_rings // 3),
-            radius=arm_thickness * hand_scale,
-            location=[shoulder_x, 0, shoulder_z - arm_length * 1.7],
+            segments=max(12, sphere_segments // 2),
+            ring_count=max(8, sphere_rings // 2),
+            radius=hand_r,
+            location=[shoulder_x, 0, shoulder_z - arm_length * 1.92],
         )
         hand = bpy.context.active_object
         hand.name = f"{name}_Hand_{side}"
-        hand.scale = [1.0, 0.6, 1.2]
+        hand.scale = [0.95, 0.65, 1.15]
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
         _set_smooth_shading(hand)
         _assign_material(hand, skin_mat)
         _parent_to(hand, body)
 
     created_parts.append(f"{name}_Arms")
 
-    # ========== Legs ==========
-    leg_thickness = config["limb_thickness"] * scale_factor * 1.1 * build_mod["limb_thick"]
-    leg_length = height * 0.22
-    hip_z = body_z - body_height * 0.8
+    # ========== Legs (continuous landmark alignment: hip -> knee -> ankle -> shoe at z=0) ==========
+    leg_thickness = max(0.042, config["limb_thickness"] * scale_factor * 0.52 * build_mod["limb_thick"])
 
     for side, x_mult in [("R", 1), ("L", -1)]:
-        leg_x = x_mult * body_width * 0.5
+        leg_x = x_mult * body_width * 0.48
 
-        # Thigh
+        # Thigh (hip_z down to knee_z with slight joint overlap)
         bpy.ops.mesh.primitive_cylinder_add(
-            radius=leg_thickness, depth=leg_length, location=[leg_x, 0, hip_z - leg_length * 0.3]
+            vertices=20,
+            radius=leg_thickness,
+            depth=leg_length * 1.08,
+            location=[leg_x, 0, (hip_z + knee_z) * 0.5],
         )
         thigh = bpy.context.active_object
         thigh.name = f"{name}_Thigh_{side}"
@@ -699,11 +724,12 @@ def handle_create_character(params: dict[str, Any]) -> dict[str, Any]:
         _assign_material(thigh, skin_mat)
         _parent_to(thigh, body)
 
-        # Shin
+        # Shin (knee_z down to ankle_z, slightly overlapping into shoe collar -> 0 gap)
         bpy.ops.mesh.primitive_cylinder_add(
+            vertices=20,
             radius=leg_thickness * 0.85,
-            depth=leg_length,
-            location=[leg_x, 0, hip_z - leg_length * 1.2],
+            depth=leg_length * 1.08,
+            location=[leg_x, 0, (knee_z + ankle_z) * 0.5],
         )
         shin = bpy.context.active_object
         shin.name = f"{name}_Shin_{side}"
@@ -711,25 +737,24 @@ def handle_create_character(params: dict[str, Any]) -> dict[str, Any]:
         _assign_material(shin, skin_mat)
         _parent_to(shin, body)
 
-        # Foot
+        # Sculpted Foot / Athletic Shoe grounded precisely at z=0.0
         foot_scale = config["foot_scale"]
+        foot_w = leg_thickness * 1.18 * foot_scale
+        foot_l = leg_thickness * 2.35 * foot_scale
+        foot_h = foot_height * 0.5
         bpy.ops.mesh.primitive_cube_add(
-            size=0.01, location=[leg_x, -leg_thickness * 0.3, hip_z - leg_length * 2.0]
+            size=2.0,
+            location=[leg_x, -leg_thickness * 0.45, foot_h],
         )
         foot = bpy.context.active_object
         foot.name = f"{name}_Foot_{side}"
-        foot.scale = [
-            leg_thickness * 8 * foot_scale,
-            leg_thickness * 15 * foot_scale,
-            leg_thickness * 5,
-        ]
-        if subdivisions > 0:
-            subsurf = foot.modifiers.new("Subdivide", "SUBSURF")
-            subsurf.levels = 1
-            subsurf.render_levels = 1
+        foot.scale = [foot_w, foot_l * 0.5, foot_h]
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        subsurf = foot.modifiers.new("Subdivide", "SUBSURF")
+        subsurf.levels = 2
+        subsurf.render_levels = 2
         _set_smooth_shading(foot)
-        # Shoe material
-        shoe_mat = _create_material(f"{name}_Shoe", [0.1, 0.1, 0.9, 1.0], roughness=0.6)
+        shoe_mat = _create_material(f"{name}_Shoe", [0.1, 0.15, 0.82, 1.0], roughness=0.55)
         _assign_material(foot, shoe_mat)
         _parent_to(foot, body)
 
@@ -813,6 +838,38 @@ def handle_create_character(params: dict[str, Any]) -> dict[str, Any]:
             bpy.ops.object.mode_set(mode="OBJECT")
 
             _parent_to(armature_obj, root_empty)
+
+            # Bind every body part to its exact bone so handle_set_pose actually moves the mesh!
+            bpy.context.view_layer.update()
+
+            def _bind_to_bone(part_name: str, bone_name: str) -> None:
+                part_obj = bpy.data.objects.get(part_name)
+                if not part_obj or bone_name not in armature_obj.data.bones:
+                    return
+                bpy.context.view_layer.update()
+                world_mat = part_obj.matrix_world.copy()
+                part_obj.parent = armature_obj
+                part_obj.parent_type = "BONE"
+                part_obj.parent_bone = bone_name
+                bone_world = armature_obj.matrix_world @ armature_obj.data.bones[bone_name].matrix_local
+                # Blender BONE parenting uses bone tail (+Y in bone local space) as origin
+                from mathutils import Matrix as _Mat
+
+                bone_len = armature_obj.data.bones[bone_name].length
+                tail_offset = _Mat.Translation((0.0, bone_len, 0.0))
+                part_obj.matrix_parent_inverse = (bone_world @ tail_offset).inverted()
+                part_obj.matrix_world = world_mat
+
+            _bind_to_bone(f"{name}_Body", "spine")
+            _bind_to_bone(f"{name}_Head", "head")
+            for side in ("R", "L"):
+                _bind_to_bone(f"{name}_UpperArm_{side}", f"upper_arm.{side}")
+                _bind_to_bone(f"{name}_Forearm_{side}", f"forearm.{side}")
+                _bind_to_bone(f"{name}_Hand_{side}", f"hand.{side}")
+                _bind_to_bone(f"{name}_Thigh_{side}", f"thigh.{side}")
+                _bind_to_bone(f"{name}_Shin_{side}", f"shin.{side}")
+                _bind_to_bone(f"{name}_Foot_{side}", f"foot.{side}")
+
             has_armature = True
             created_parts.append(f"{name}_Armature")
 
@@ -872,65 +929,71 @@ def handle_add_equipment(params: dict[str, Any]) -> dict[str, Any]:
     attach_location = [0, 0, 0]
     parent_obj = root_obj
 
+    bpy.context.view_layer.update()
     if attach_to == "right_hand":
         obj = bpy.data.objects.get(f"{character_name}_Hand_R")
         if obj:
-            attach_location = list(obj.location)
+            attach_location = list(obj.matrix_world.translation)
             parent_obj = obj
     elif attach_to == "left_hand":
         obj = bpy.data.objects.get(f"{character_name}_Hand_L")
         if obj:
-            attach_location = list(obj.location)
+            attach_location = list(obj.matrix_world.translation)
             parent_obj = obj
     elif attach_to == "neck":
         obj = bpy.data.objects.get(f"{character_name}_Body")
         if obj:
-            attach_location = [0, -0.05, obj.location[2] + obj.scale[2] * 0.8]
+            wloc = obj.matrix_world.translation
+            attach_location = [wloc[0], wloc[1] - 0.05, wloc[2] + obj.dimensions[2] * 0.45]
             parent_obj = obj
     elif attach_to == "head":
         obj = bpy.data.objects.get(f"{character_name}_Head")
         if obj:
-            attach_location = list(obj.location)
-            attach_location[2] += 0.1
+            attach_location = list(obj.matrix_world.translation)
+            attach_location[2] += obj.dimensions[2] * 0.25
             parent_obj = obj
 
     equip_obj = None
 
     if equipment_type == "PADDLE":
-        # Table tennis paddle
+        # Table tennis paddle: handle seated at palm grip, blade extending forward/up
         paddle_color = color or [0.8, 0.1, 0.1]
         handle_color = secondary_color or [0.5, 0.3, 0.1]
 
-        # Blade face
+        # Handle anchored directly at hand grip
         bpy.ops.mesh.primitive_cylinder_add(
-            vertices=32, radius=0.08 * scale, depth=0.01 * scale, location=attach_location
-        )
-        blade = bpy.context.active_object
-        blade.name = f"{character_name}_Paddle_Blade"
-        blade.scale[2] = 0.3  # Flat
-        blade_mat = _create_material(
-            f"{character_name}_PaddleRubber", paddle_color + [1.0], roughness=0.9
-        )
-        _assign_material(blade, blade_mat)
-
-        # Handle
-        handle_loc = list(attach_location)
-        handle_loc[2] -= 0.1 * scale
-        bpy.ops.mesh.primitive_cylinder_add(
-            vertices=8, radius=0.015 * scale, depth=0.08 * scale, location=handle_loc
+            vertices=16, radius=0.015 * scale, depth=0.095 * scale, location=attach_location
         )
         handle = bpy.context.active_object
         handle.name = f"{character_name}_Paddle_Handle"
+        handle.rotation_euler = [math.radians(75), 0.0, 0.0]
         handle_mat = _create_material(
             f"{character_name}_PaddleHandle", handle_color + [1.0], roughness=0.6
         )
         _assign_material(handle, handle_mat)
 
-        # Combine
-        _parent_to(handle, blade)
-        equip_obj = blade
+        # Blade face extending outward from grip along -Y (forward)
+        blade_loc = [
+            attach_location[0],
+            attach_location[1] - 0.115 * scale,
+            attach_location[2] + 0.03 * scale,
+        ]
+        bpy.ops.mesh.primitive_cylinder_add(
+            vertices=32, radius=0.078 * scale, depth=0.012 * scale, location=blade_loc
+        )
+        blade = bpy.context.active_object
+        blade.name = f"{character_name}_Paddle_Blade"
+        blade.rotation_euler = [math.radians(80), 0.0, math.radians(-15)]
+        blade_mat = _create_material(
+            f"{character_name}_PaddleRubber", paddle_color + [1.0], roughness=0.85
+        )
+        _assign_material(blade, blade_mat)
+
+        # Parent blade to handle, handle to hand grip
+        _parent_to(blade, handle)
+        equip_obj = handle
         if parent_obj:
-            _parent_to(blade, parent_obj)
+            _parent_to(handle, parent_obj)
 
     elif equipment_type == "BALL":
         # Table tennis ball
@@ -1125,7 +1188,7 @@ def handle_create_uniform(params: dict[str, Any]) -> dict[str, Any]:
     team = params.get("team", "CHINA_NATIONAL")
     uniform_style = params.get("uniform_style", "MATCH_JERSEY")
     jersey_number = params.get("jersey_number", 20)
-    player_name = params.get("player_name", "FAN ZHENDONG")
+    player_name = params.get("player_name", "PLAYER")
     params.get("brand", "Li-Ning")
     custom_primary = params.get("custom_primary_color")
     custom_secondary = params.get("custom_secondary_color")
@@ -1155,101 +1218,110 @@ def handle_create_uniform(params: dict[str, Any]) -> dict[str, Any]:
             },
         }
 
-    body_loc = list(body_obj.location)
-    body_scale = list(body_obj.scale)
+    bpy.context.view_layer.update()
+    body_loc = list(body_obj.matrix_world.translation)
+    body_dims = [max(0.05, float(d)) for d in body_obj.dimensions]
     created_items = []
 
-    if uniform_style in ("MATCH_JERSEY", "TRAINING_WEAR"):
-        # Jersey top
-        jersey_color = colors["primary"]
-        jersey_mat = _create_material(f"{character_name}_Jersey", jersey_color, roughness=0.7)
+    def _add_fitted_box_garment(
+        garment_name: str,
+        center: list[float],
+        dims: list[float],
+        mat: bpy.types.Material,
+        clearance: float = 0.012,
+    ) -> bpy.types.Object:
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=center)
+        g = bpy.context.active_object
+        g.name = garment_name
+        g.scale = [dims[0] + clearance * 2.0, dims[1] + clearance * 2.0, dims[2]]
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        subsurf = g.modifiers.new("Smooth", "SUBSURF")
+        subsurf.levels = 2
+        subsurf.render_levels = 2
+        solid = g.modifiers.new("Thickness", "SOLIDIFY")
+        solid.thickness = 0.003
+        solid.offset = 1.0
+        _set_smooth_shading(g)
+        _assign_material(g, mat)
+        _parent_to(g, body_obj)
+        return g
 
-        bpy.ops.mesh.primitive_cube_add(size=0.01, location=[body_loc[0], body_loc[1], body_loc[2]])
-        jersey = bpy.context.active_object
-        jersey.name = f"{character_name}_Jersey"
-        jersey.scale = [body_scale[0] * 1.08, body_scale[1] * 1.08, body_scale[2] * 1.02]
-        # Add subdivision for more natural clothing
-        subsurf = jersey.modifiers.new("Smooth", "SUBSURF")
-        subsurf.levels = 1
-        subsurf.render_levels = 1
-        _set_smooth_shading(jersey)
-        _assign_material(jersey, jersey_mat)
-        _parent_to(jersey, body_obj)
+    if uniform_style in ("MATCH_JERSEY", "TRAINING_WEAR"):
+        # Jersey top (matches actual world dimensions of body + positive clearance!)
+        jersey_color = colors["primary"]
+        jersey_mat = _create_material(f"{character_name}_Jersey", jersey_color, roughness=0.72)
+        jersey = _add_fitted_box_garment(
+            f"{character_name}_Jersey",
+            [body_loc[0], body_loc[1], body_loc[2] + body_dims[2] * 0.04],
+            [body_dims[0] * 1.06, body_dims[1] * 1.08, body_dims[2] * 0.96],
+            jersey_mat,
+            clearance=0.012,
+        )
         created_items.append(jersey.name)
 
-        # Shorts
-        shorts_color = colors.get("accent", [0.1, 0.1, 0.1, 1.0])
-        shorts_mat = _create_material(f"{character_name}_Shorts", shorts_color, roughness=0.7)
+        # Shorts (positive clearance over hips & upper thighs, never 0.01-scale bug!)
+        shorts_color = colors.get("accent", [0.1, 0.12, 0.22, 1.0])
+        shorts_mat = _create_material(f"{character_name}_Shorts", shorts_color, roughness=0.75)
 
-        # Find thigh position
         thigh_r = bpy.data.objects.get(f"{character_name}_Thigh_R")
-        bpy.data.objects.get(f"{character_name}_Thigh_L")
-        shorts_z = thigh_r.location[2] if thigh_r else body_loc[2] - body_scale[2] * 1.5
+        if thigh_r:
+            shorts_z = float(thigh_r.matrix_world.translation.z) + float(thigh_r.dimensions.z) * 0.18
+            shorts_h = max(0.14, float(thigh_r.dimensions.z) * 0.72)
+        else:
+            shorts_z = body_loc[2] - body_dims[2] * 0.55
+            shorts_h = body_dims[2] * 0.55
 
-        bpy.ops.mesh.primitive_cube_add(size=0.01, location=[body_loc[0], body_loc[1], shorts_z])
-        shorts = bpy.context.active_object
-        shorts.name = f"{character_name}_Shorts"
-        shorts.scale = [body_scale[0] * 1.2, body_scale[1] * 1.1, body_scale[2] * 0.6]
-        subsurf = shorts.modifiers.new("Smooth", "SUBSURF")
-        subsurf.levels = 1
-        subsurf.render_levels = 1
-        _set_smooth_shading(shorts)
-        _assign_material(shorts, shorts_mat)
-        _parent_to(shorts, body_obj)
+        shorts = _add_fitted_box_garment(
+            f"{character_name}_Shorts",
+            [body_loc[0], body_loc[1], shorts_z],
+            [body_dims[0] * 1.12, body_dims[1] * 1.14, shorts_h],
+            shorts_mat,
+            clearance=0.015,
+        )
         created_items.append(shorts.name)
 
     elif uniform_style == "AWARD_CEREMONY":
-        # Award ceremony outfit (white with red stripes jacket)
         jacket_mat = _create_material(
             f"{character_name}_AwardJacket", colors["primary"], roughness=0.6
         )
-
-        bpy.ops.mesh.primitive_cube_add(size=0.01, location=[body_loc[0], body_loc[1], body_loc[2]])
-        jacket = bpy.context.active_object
-        jacket.name = f"{character_name}_AwardJacket"
-        jacket.scale = [body_scale[0] * 1.15, body_scale[1] * 1.15, body_scale[2] * 1.1]
-        subsurf = jacket.modifiers.new("Smooth", "SUBSURF")
-        subsurf.levels = 1
-        _set_smooth_shading(jacket)
-        _assign_material(jacket, jacket_mat)
-        _parent_to(jacket, body_obj)
+        jacket = _add_fitted_box_garment(
+            f"{character_name}_AwardJacket",
+            body_loc,
+            [body_dims[0] * 1.12, body_dims[1] * 1.14, body_dims[2] * 1.05],
+            jacket_mat,
+            clearance=0.014,
+        )
         created_items.append(jacket.name)
 
-        # Sweatpants (white)
         pants_mat = _create_material(
             f"{character_name}_AwardPants", colors["primary"], roughness=0.6
         )
         thigh_r = bpy.data.objects.get(f"{character_name}_Thigh_R")
-        pants_z = thigh_r.location[2] if thigh_r else body_loc[2] - body_scale[2] * 1.5
-
-        bpy.ops.mesh.primitive_cube_add(size=0.01, location=[body_loc[0], body_loc[1], pants_z])
-        pants = bpy.context.active_object
-        pants.name = f"{character_name}_AwardPants"
-        pants.scale = [body_scale[0] * 1.1, body_scale[1] * 1.05, body_scale[2] * 0.8]
-        subsurf = pants.modifiers.new("Smooth", "SUBSURF")
-        subsurf.levels = 1
-        _set_smooth_shading(pants)
-        _assign_material(pants, pants_mat)
-        _parent_to(pants, body_obj)
+        pants_z = (
+            float(thigh_r.matrix_world.translation.z)
+            if thigh_r
+            else body_loc[2] - body_dims[2] * 0.65
+        )
+        pants = _add_fitted_box_garment(
+            f"{character_name}_AwardPants",
+            [body_loc[0], body_loc[1], pants_z],
+            [body_dims[0] * 1.10, body_dims[1] * 1.10, body_dims[2] * 0.85],
+            pants_mat,
+            clearance=0.014,
+        )
         created_items.append(pants.name)
 
     elif uniform_style == "WARMUP_JACKET":
-        # Warmup jacket
         jacket_mat = _create_material(
             f"{character_name}_WarmupJacket", colors["primary"], roughness=0.55
         )
-
-        bpy.ops.mesh.primitive_cube_add(
-            size=0.01, location=[body_loc[0], body_loc[1], body_loc[2] + body_scale[2] * 0.1]
+        jacket = _add_fitted_box_garment(
+            f"{character_name}_WarmupJacket",
+            [body_loc[0], body_loc[1], body_loc[2] + body_dims[2] * 0.05],
+            [body_dims[0] * 1.15, body_dims[1] * 1.18, body_dims[2] * 1.08],
+            jacket_mat,
+            clearance=0.015,
         )
-        jacket = bpy.context.active_object
-        jacket.name = f"{character_name}_WarmupJacket"
-        jacket.scale = [body_scale[0] * 1.2, body_scale[1] * 1.2, body_scale[2] * 1.15]
-        subsurf = jacket.modifiers.new("Smooth", "SUBSURF")
-        subsurf.levels = 1
-        _set_smooth_shading(jacket)
-        _assign_material(jacket, jacket_mat)
-        _parent_to(jacket, body_obj)
         created_items.append(jacket.name)
 
     return {

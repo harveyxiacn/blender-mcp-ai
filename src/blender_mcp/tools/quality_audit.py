@@ -101,13 +101,49 @@ def register_quality_audit_tools(mcp: FastMCP, server: "BlenderMCPServer") -> No
         if not object_names:
             return {"success": False, "error": "No mesh objects found for analysis"}
 
-        # Use utility.execute_python to compute metrics in Blender main context.
+        # Use utility.execute_python to compute evaluated-mesh topology, connectivity,
+        # grounding and inter-object BVH intersection metrics in Blender main context.
         code = f"""
 import bpy, bmesh, json
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 target_names = set({json.dumps(object_names, ensure_ascii=False)})
 include_hidden = {str(params.include_hidden)}
-report = {{"objects": [], "totals": {{"triangles": 0, "quads": 0, "ngons": 0, "non_manifold_edges": 0, "loose_verts": 0}}}}
+depsgraph = bpy.context.evaluated_depsgraph_get()
+report = {{
+    "objects": [],
+    "intersections": [],
+    "totals": {{
+        "triangles": 0,
+        "quads": 0,
+        "ngons": 0,
+        "non_manifold_edges": 0,
+        "loose_verts": 0,
+        "disconnected_components": 0,
+        "intersecting_pairs": 0,
+    }},
+}}
+
+bvh_entries = []
+
+def _count_components(bm):
+    visited = set()
+    comps = 0
+    for v in bm.verts:
+        if v.index in visited:
+            continue
+        comps += 1
+        stack = [v]
+        visited.add(v.index)
+        while stack:
+            cur = stack.pop()
+            for e in cur.link_edges:
+                other = e.other_vert(cur)
+                if other.index not in visited:
+                    visited.add(other.index)
+                    stack.append(other)
+    return comps
 
 for obj in bpy.data.objects:
     if obj.type != 'MESH':
@@ -117,8 +153,12 @@ for obj in bpy.data.objects:
     if (not include_hidden) and obj.hide_get():
         continue
 
+    eval_obj = obj.evaluated_get(depsgraph)
+    eval_mesh = eval_obj.to_mesh()
     bm = bmesh.new()
-    bm.from_mesh(obj.data)
+    bm.from_mesh(eval_mesh)
+    bm.verts.ensure_lookup_table()
+
     tris = 0
     quads = 0
     ngons = 0
@@ -133,7 +173,33 @@ for obj in bpy.data.objects:
 
     non_manifold_edges = sum(1 for edge in bm.edges if not edge.is_manifold)
     loose_verts = sum(1 for vert in bm.verts if len(vert.link_edges) == 0)
+    components = _count_components(bm)
+
+    # World-space bounding box
+    mw = eval_obj.matrix_world
+    world_coords = [mw @ v.co for v in bm.verts]
+    if world_coords:
+        min_z = min(c.z for c in world_coords)
+        max_z = max(c.z for c in world_coords)
+        min_x = min(c.x for c in world_coords)
+        max_x = max(c.x for c in world_coords)
+        min_y = min(c.y for c in world_coords)
+        max_y = max(c.y for c in world_coords)
+        dims = [round(max_x - min_x, 4), round(max_y - min_y, 4), round(max_z - min_z, 4)]
+    else:
+        min_z = max_z = 0.0
+        dims = [0.0, 0.0, 0.0]
+
+    # Build world-space BVH for inter-object penetration checks
+    if len(bm.faces) > 0 and len(bm.faces) <= 50000:
+        bm_world = bm.copy()
+        bmesh.ops.transform(bm_world, matrix=mw, verts=bm_world.verts)
+        bvh = BVHTree.FromBMesh(bm_world, epsilon=0.0005)
+        bvh_entries.append((obj.name, bvh))
+        bm_world.free()
+
     bm.free()
+    eval_obj.to_mesh_clear()
 
     report["objects"].append({{
         "name": obj.name,
@@ -141,13 +207,34 @@ for obj in bpy.data.objects:
         "quads": quads,
         "ngons": ngons,
         "non_manifold_edges": non_manifold_edges,
-        "loose_verts": loose_verts
+        "loose_verts": loose_verts,
+        "connected_components": components,
+        "world_min_z": round(min_z, 4),
+        "world_max_z": round(max_z, 4),
+        "world_dimensions": dims,
     }})
     report["totals"]["triangles"] += tris
     report["totals"]["quads"] += quads
     report["totals"]["ngons"] += ngons
     report["totals"]["non_manifold_edges"] += non_manifold_edges
     report["totals"]["loose_verts"] += loose_verts
+    if components > 1:
+        report["totals"]["disconnected_components"] += (components - 1)
+
+# Pairwise BVH intersection check across audited objects (capped to 40 objects)
+for i in range(min(len(bvh_entries), 40)):
+    name_a, bvh_a = bvh_entries[i]
+    for j in range(i + 1, min(len(bvh_entries), 40)):
+        name_b, bvh_b = bvh_entries[j]
+        pairs = bvh_a.overlap(bvh_b)
+        if pairs:
+            report["intersections"].append({{
+                "object_a": name_a,
+                "object_b": name_b,
+                "overlapping_face_pairs": len(pairs),
+            }})
+
+report["totals"]["intersecting_pairs"] = len(report["intersections"])
 
 issues = []
 if report["totals"]["ngons"] > 0:
@@ -156,11 +243,16 @@ if report["totals"]["non_manifold_edges"] > 0:
     issues.append(f"Non-manifold edges detected: {{report['totals']['non_manifold_edges']}}")
 if report["totals"]["loose_verts"] > 0:
     issues.append(f"Loose vertices detected: {{report['totals']['loose_verts']}}")
+if report["totals"]["disconnected_components"] > 0:
+    issues.append(f"Disconnected mesh islands detected: {{report['totals']['disconnected_components']}} extra islands")
+if report["totals"]["intersecting_pairs"] > 0:
+    issues.append(f"Mesh intersections/clipping detected between {{report['totals']['intersecting_pairs']}} object pairs")
 
 score = 100
 score -= min(30, report["totals"]["ngons"])
 score -= min(35, report["totals"]["non_manifold_edges"] * 2)
 score -= min(20, report["totals"]["loose_verts"] * 2)
+score -= min(25, report["totals"]["intersecting_pairs"] * 10)
 report["quality_score"] = max(0, score)
 report["issues"] = issues
 
@@ -176,6 +268,12 @@ print(json.dumps(report, ensure_ascii=False))
 
         output = result.get("data", {}).get("output", "")
         report = _parse_json_from_output(output)
+        if not report or "objects" not in report:
+            return {
+                "success": False,
+                "error": "Failed to parse topology analysis JSON output from Blender",
+                "raw_output": output[:500],
+            }
         report["success"] = True
         report["object_count"] = len(report.get("objects", []))
         return report
@@ -230,7 +328,16 @@ print(json.dumps(report, ensure_ascii=False))
             totals["objects_with_uv"] += 1
             issues.extend(data.get("issues", []))
 
-        count = max(1, totals["objects_with_uv"])
+        if totals["objects_with_uv"] == 0:
+            return {
+                "success": False,
+                "error": "UV analysis failed for all audited mesh objects",
+                "object_count": len(object_names),
+                "objects_with_uv": 0,
+                "objects": object_reports,
+            }
+
+        count = totals["objects_with_uv"]
         report = {
             "success": True,
             "object_count": len(object_names),

@@ -116,18 +116,30 @@ class CommandExecutor:
                 "error": {"code": "MISSING_CODE", "message": "Missing 'code' parameter"},
             }
 
-        from .handlers.utility import _check_code_safety
+        from .handlers.utility import _check_code_safety, _make_restricted_builtins
 
         warning = _check_code_safety(code)
         if warning:
             return {"success": False, "error": {"code": "SAFETY_CHECK_FAILED", "message": warning}}
 
         try:
-            import builtins as _builtins_mod
+            import math
 
-            local_vars = {"bpy": bpy, "result": None}
-            exec(code, {"__builtins__": _builtins_mod, "bpy": bpy}, local_vars)
-            return {"success": True, "data": {"result": str(local_vars.get("result", "OK"))}}
+            try:
+                import mathutils
+            except ImportError:  # pragma: no cover - outside Blender
+                mathutils = None
+
+            # Same restricted builtins as utility.execute_python (single security boundary)
+            exec_globals = {
+                "__builtins__": _make_restricted_builtins(),
+                "bpy": bpy,
+                "math": math,
+                "mathutils": mathutils,
+                "result": None,
+            }
+            exec(code, exec_globals)
+            return {"success": True, "data": {"result": str(exec_globals.get("result", "OK"))}}
         except Exception as e:
             traceback.print_exc()
             return {"success": False, "error": {"code": "PYTHON_ERROR", "message": str(e)}}

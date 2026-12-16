@@ -6,6 +6,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Natural-language modeling (`nl_modeling`)** — four core tools that turn an
+  English or Simplified Chinese description into a Blender scene:
+  `blender_nl_build` (one-shot build), `blender_nl_plan` (parse without touching
+  the scene), `blender_nl_build_plan` (execute an edited plan) and
+  `blender_nl_library` (vocabulary reference). The parser is deterministic and
+  local — no external LLM, no network. It understands counts (English words,
+  digits, Chinese numerals), sizes, colors, materials, 35 built-in assets,
+  layouts (`in a row`, `in a circle`, `in a grid`, `scattered`, `stacked`),
+  relations (`on top of`, `next to`, `behind`, `in front of`, plus Chinese
+  locatives) and scene keywords (ground, lighting, camera). Unknown nouns fall
+  back to a labelled proxy mesh and are reported in `warnings` instead of being
+  silently dropped. Geometry is assembled with bmesh (no `bpy.ops` mesh
+  creation), styled per plan style (PIXEL → AAA), and the generated camera is
+  framed from the scene's actual bounding box.
+- **Prompt master (`prompt_master`)** — four core tools:
+  `blender_prompt_generate` composes target/style/lighting/composition/material/
+  background/palette-aware prompts with negative prompts and deterministic
+  variants; `blender_prompt_enhance` upgrades an existing prompt and reports its
+  `changes`; `blender_prompt_library` lists every key; and
+  `blender_prompt_to_modeling_brief` maps a visual idea onto a Blender style,
+  returns a modeling brief (forms, material direction, acceptance checks) plus
+  an NL build plan, and can build it with `auto_build=True`.
+- **`docs/en/NL_MODELING.md`** / **`docs/zh/NL_MODELING.md`** — grammar, asset
+  vocabulary, plan schema and prompt-master guide, with an example render.
+
+### Changed
+
+- `nl_modeling` and `prompt_master` are part of `CORE_MODULES`, so all eight
+  tools are available in every profile without activating a skill. Tool counts
+  are now 388 total across 58 modules (`minimal` 43, `skill` 46, `focused` 132,
+  `standard` 194, `extended` 223, `full` 385); counts in the README and docs
+  were updated to match.
+- `prompt_master` is a server-side module (it generates prompts and delegates
+  builds to `nl_modeling`), so it appears in the parity test's list of known
+  server-only modules.
+
 ## [0.4.0] - 2026-10-13
 
 ### Changed

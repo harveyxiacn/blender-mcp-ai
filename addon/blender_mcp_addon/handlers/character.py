@@ -4,6 +4,7 @@ Character handler
 Handles character-related commands, including advanced character creation, facial system, clothing system, etc.
 """
 
+import math
 from typing import Any
 
 import bpy
@@ -285,72 +286,223 @@ def handle_create_humanoid(params: dict[str, Any]) -> dict[str, Any]:
         return {"success": False, "error": {"code": "CHARACTER_CREATE_ERROR", "message": str(e)}}
 
 
+def _add_loft_ring_chain(
+    bm: bmesh.types.BMesh,
+    sections: list[tuple[tuple[float, float, float], float, float]],
+    segments: int = 16,
+    cap_bottom: bool = True,
+    cap_top: bool = True,
+) -> list[list[bmesh.types.BMVert]]:
+    """Build a smooth closed quad tube through elliptical cross-sections."""
+    rings: list[list[bmesh.types.BMVert]] = []
+    for (cx, cy, cz), rx, ry in sections:
+        ring: list[bmesh.types.BMVert] = []
+        for i in range(segments):
+            angle = 2.0 * math.pi * i / segments
+            vx = cx + rx * math.cos(angle)
+            vy = cy + ry * math.sin(angle)
+            ring.append(bm.verts.new((vx, vy, cz)))
+        rings.append(ring)
+
+    for r_idx in range(len(rings) - 1):
+        r0 = rings[r_idx]
+        r1 = rings[r_idx + 1]
+        for i in range(segments):
+            ni = (i + 1) % segments
+            try:
+                bm.faces.new((r0[i], r0[ni], r1[ni], r1[i]))
+            except ValueError:
+                pass
+
+    if cap_bottom and rings:
+        bottom_c = bm.verts.new(
+            (sections[0][0][0], sections[0][0][1], sections[0][0][2] - min(sections[0][1], sections[0][2]) * 0.2)
+        )
+        r0 = rings[0]
+        for i in range(segments):
+            ni = (i + 1) % segments
+            try:
+                bm.faces.new((r0[ni], r0[i], bottom_c))
+            except ValueError:
+                pass
+
+    if cap_top and rings:
+        top_c = bm.verts.new(
+            (sections[-1][0][0], sections[-1][0][1], sections[-1][0][2] + min(sections[-1][1], sections[-1][2]) * 0.2)
+        )
+        r_last = rings[-1]
+        for i in range(segments):
+            ni = (i + 1) % segments
+            try:
+                bm.faces.new((r_last[i], r_last[ni], top_c))
+            except ValueError:
+                pass
+
+    return rings
+
+
 def _create_detailed_body_mesh(
     name: str, height: float, bp: dict, gp: dict, scale: float, subdivisions: int
 ) -> bpy.types.Object:
-    """Create detailed body mesh"""
-    # Create torso
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, height * 0.55))
-    body = bpy.context.active_object
-    body.name = name
+    """Create a continuous, anatomically proportioned humanoid mesh grounded at z=0."""
+    bm = bmesh.new()
 
-    # Set torso dimensions
-    torso_width = 0.35 * bp["width"] * gp["shoulder_ratio"] * scale
-    torso_depth = 0.2 * bp["depth"] * scale
-    torso_height = height * 0.35
-    body.scale = (torso_width, torso_depth, torso_height)
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    w = bp["width"] * scale
+    d = bp["depth"] * scale
+    sh_r = bp["shoulder"] * gp["shoulder_ratio"]
+    hip_r = bp["hip"] * gp["hip_ratio"]
+    chest_r = gp["chest"]
 
-    # Enter edit mode for detail adjustments
-    bpy.ops.object.mode_set(mode="EDIT")
-    bm = bmesh.from_edit_mesh(body.data)
+    # Central torso + neck + head continuous loft (z from pelvis 0.48H to crown 1.0H)
+    torso_head_sections = [
+        ((0.0, 0.0, height * 0.47), 0.145 * w * hip_r, 0.100 * d),        # pelvis bottom
+        ((0.0, 0.0, height * 0.52), 0.165 * w * hip_r, 0.112 * d),        # hips
+        ((0.0, 0.0, height * 0.60), 0.135 * w, 0.095 * d),                # waist
+        ((0.0, 0.0, height * 0.70), 0.168 * w * chest_r, 0.118 * d),      # chest
+        ((0.0, 0.0, height * 0.79), 0.195 * w * sh_r, 0.105 * d),         # shoulders
+        ((0.0, 0.0, height * 0.83), 0.068 * w, 0.064 * d),                # neck base
+        ((0.0, 0.0, height * 0.865), 0.058 * w, 0.058 * d),               # neck top
+        ((0.0, -0.008 * scale, height * 0.885), 0.078 * scale, 0.088 * scale),  # jaw
+        ((0.0, -0.010 * scale, height * 0.925), 0.095 * scale, 0.108 * scale),  # cheeks/eyes
+        ((0.0, -0.004 * scale, height * 0.965), 0.092 * scale, 0.104 * scale),  # forehead
+        ((0.0, 0.0, height * 0.992), 0.052 * scale, 0.062 * scale),       # crown
+    ]
+    _add_loft_ring_chain(bm, torso_head_sections, segments=20, cap_bottom=True, cap_top=True)
 
-    # Adjust vertex positions for more natural torso shape
-    for v in bm.verts:
-        # Narrow the waist
-        if abs(v.co.z - height * 0.45) < height * 0.1:
-            v.co.x *= 0.85
-            v.co.y *= 0.9
-        # Expand chest
-        if v.co.z > height * 0.5:
-            v.co.x *= gp["chest"]
-        # Expand hips
-        if v.co.z < height * 0.4:
-            v.co.x *= gp["hip_ratio"]
+    # Left & Right Legs (grounded at z=0)
+    hip_x = 0.092 * w * hip_r
+    for side in (-1.0, 1.0):
+        lx = side * hip_x
+        leg_sections = [
+            ((lx, -0.035 * scale, height * 0.008), 0.048 * scale, 0.095 * scale),  # foot sole
+            ((lx, -0.025 * scale, height * 0.032), 0.046 * scale, 0.082 * scale),  # foot top
+            ((lx, 0.0, height * 0.065), 0.038 * w, 0.042 * d),                     # ankle
+            ((lx, 0.005 * scale, height * 0.175), 0.054 * w, 0.058 * d),           # calf
+            ((lx, -0.004 * scale, height * 0.275), 0.052 * w, 0.056 * d),          # knee
+            ((lx, 0.0, height * 0.385), 0.072 * w * hip_r, 0.075 * d),             # mid thigh
+            ((lx, 0.0, height * 0.495), 0.080 * w * hip_r, 0.082 * d),             # hip socket
+        ]
+        _add_loft_ring_chain(bm, leg_sections, segments=16, cap_bottom=True, cap_top=True)
 
-    bmesh.update_edit_mesh(body.data)
-    bpy.ops.object.mode_set(mode="OBJECT")
+    # Left & Right Arms (slightly angled down in relaxed A-pose)
+    shoulder_x = 0.185 * w * sh_r
+    for side in (-1.0, 1.0):
+        arm_sections = [
+            ((side * (shoulder_x - 0.015 * scale), 0.0, height * 0.785), 0.052 * w, 0.052 * d),  # shoulder
+            ((side * (shoulder_x + 0.045 * scale), 0.0, height * 0.710), 0.046 * w, 0.046 * d),  # upper arm
+            ((side * (shoulder_x + 0.075 * scale), 0.006 * scale, height * 0.635), 0.040 * w, 0.040 * d),  # elbow
+            ((side * (shoulder_x + 0.100 * scale), -0.005 * scale, height * 0.555), 0.036 * w, 0.036 * d),  # forearm
+            ((side * (shoulder_x + 0.115 * scale), -0.008 * scale, height * 0.495), 0.028 * w, 0.024 * d),  # wrist
+            ((side * (shoulder_x + 0.125 * scale), -0.010 * scale, height * 0.450), 0.034 * w, 0.020 * d),  # palm
+            ((side * (shoulder_x + 0.130 * scale), -0.012 * scale, height * 0.425), 0.022 * w, 0.014 * d),  # fingertips
+        ]
+        _add_loft_ring_chain(bm, arm_sections, segments=14, cap_bottom=True, cap_top=True)
 
-    # Add modifiers
+    # Ensure exact grounding at z=0
+    min_z = min(v.co.z for v in bm.verts)
+    if abs(min_z) > 1e-6:
+        for v in bm.verts:
+            v.co.z -= min_z
+
+    for face in bm.faces:
+        face.smooth = True
+
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.validate()
+    mesh.update()
+
+    body = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(body)
+    bpy.context.view_layer.objects.active = body
+    body.select_set(True)
+
+    # Store height metadata for shape keys and vertex groups
+    body["_character_height"] = float(height)
+
+    # Add subdivision modifier for smooth organic silhouette
     if subdivisions > 0:
         mod = body.modifiers.new(name="Subdivision", type="SUBSURF")
-        mod.levels = min(subdivisions, 2)  # Viewport subdivision
+        mod.levels = min(subdivisions, 2)
         mod.render_levels = subdivisions
-
-    # Add smooth modifier
-    mod_smooth = body.modifiers.new(name="Smooth", type="SMOOTH")
-    mod_smooth.factor = 0.5
-    mod_smooth.iterations = 2
 
     return body
 
 
 def _create_face_shape_keys(obj: bpy.types.Object) -> None:
-    """Create facial shape keys"""
-    # Ensure object has mesh data
+    """Create facial shape keys with real localized facial vertex deformations."""
     if not obj.data.shape_keys:
         obj.shape_key_add(name="Basis", from_mix=False)
 
-    # Create shape key for each facial parameter
+    verts = obj.data.vertices
+    if not verts:
+        return
+
+    zs = [v.co.z for v in verts]
+    max_z = max(zs)
+    min_z = min(zs)
+    height = max(0.1, max_z - min_z)
+    head_base_z = min_z + height * 0.865
+    eye_z = min_z + height * 0.930
+    mouth_z = min_z + height * 0.895
+    nose_z = min_z + height * 0.915
+    jaw_z = min_z + height * 0.885
+    scale = height / 1.8
+
     for key_name, config in FACE_SHAPE_KEYS.items():
         sk = obj.shape_key_add(name=key_name, from_mix=False)
         sk.value = config["default"]
         sk.slider_min = config["min"]
         sk.slider_max = config["max"]
 
+        # Apply real anatomical vertex delta so every shape key has measurable effect
+        for idx, v in enumerate(verts):
+            co = v.co
+            if co.z < head_base_z or co.y > 0.02 * scale:
+                continue  # Only deform front face region
+            dx = dy = dz = 0.0
+            if "eye" in key_name:
+                dist_z = abs(co.z - eye_z)
+                if dist_z < 0.035 * scale and abs(co.x) > 0.015 * scale:
+                    w = max(0.0, 1.0 - dist_z / (0.035 * scale))
+                    dy = -0.008 * scale * w
+                    dz = 0.005 * scale * w if "height" in key_name or "open" in key_name else 0.0
+                    dx = (0.006 * scale * w) * (1.0 if co.x >= 0 else -1.0)
+            elif "mouth" in key_name or "smile" in key_name or "lip" in key_name:
+                dist_z = abs(co.z - mouth_z)
+                if dist_z < 0.028 * scale and abs(co.x) < 0.055 * scale:
+                    w = max(0.0, 1.0 - dist_z / (0.028 * scale))
+                    dy = -0.007 * scale * w
+                    dz = 0.006 * scale * w * (abs(co.x) / (0.055 * scale))
+            elif "nose" in key_name:
+                dist_z = abs(co.z - nose_z)
+                if dist_z < 0.025 * scale and abs(co.x) < 0.025 * scale:
+                    w = max(0.0, 1.0 - dist_z / (0.025 * scale))
+                    dy = -0.012 * scale * w
+            elif "jaw" in key_name or "chin" in key_name:
+                dist_z = abs(co.z - jaw_z)
+                if dist_z < 0.035 * scale:
+                    w = max(0.0, 1.0 - dist_z / (0.035 * scale))
+                    dx = (0.010 * scale * w) * (1.0 if co.x >= 0 else -1.0)
+                    dz = -0.006 * scale * w
+            elif "cheek" in key_name:
+                dist_z = abs(co.z - (eye_z - 0.015 * scale))
+                if dist_z < 0.03 * scale and abs(co.x) > 0.03 * scale:
+                    w = max(0.0, 1.0 - dist_z / (0.03 * scale))
+                    dx = (0.009 * scale * w) * (1.0 if co.x >= 0 else -1.0)
+                    dy = -0.006 * scale * w
+            else:
+                # Generic brow/forehead/head shape key
+                w = max(0.0, 1.0 - abs(co.z - eye_z) / (0.06 * scale))
+                dy = -0.006 * scale * w
+
+            if dx or dy or dz:
+                sk.data[idx].co = (co.x + dx, co.y + dy, co.z + dz)
+
 
 def _create_body_vertex_groups(obj: bpy.types.Object) -> None:
-    """Create body vertex groups (for clothing and rigging)"""
+    """Create body vertex groups and assign anatomical region weights."""
     vertex_group_names = [
         "head",
         "neck",
@@ -379,9 +531,56 @@ def _create_body_vertex_groups(obj: bpy.types.Object) -> None:
         "spine",
     ]
 
-    for name in vertex_group_names:
-        if name not in obj.vertex_groups:
-            obj.vertex_groups.new(name=name)
+    groups = {}
+    for gname in vertex_group_names:
+        groups[gname] = obj.vertex_groups.get(gname) or obj.vertex_groups.new(name=gname)
+
+    verts = obj.data.vertices
+    if not verts:
+        return
+    zs = [v.co.z for v in verts]
+    min_z, max_z = min(zs), max(zs)
+    height = max(0.1, max_z - min_z)
+    arm_x_thresh = height * 0.105
+
+    for v in verts:
+        nz = (v.co.z - min_z) / height
+        side = "R" if v.co.x >= 0 else "L"
+        idx = [v.index]
+
+        if nz >= 0.865:
+            groups["head"].add(idx, 1.0, "REPLACE")
+        elif nz >= 0.815:
+            groups["neck"].add(idx, 1.0, "REPLACE")
+        elif nz >= 0.47 and abs(v.co.x) > arm_x_thresh and nz <= 0.82:
+            groups["arms"].add(idx, 1.0, "REPLACE")
+            if nz >= 0.63:
+                groups[f"arm_{side}"].add(idx, 1.0, "REPLACE")
+            elif nz >= 0.49:
+                groups[f"forearm_{side}"].add(idx, 1.0, "REPLACE")
+            else:
+                groups["hands"].add(idx, 1.0, "REPLACE")
+                groups[f"hand_{side}"].add(idx, 1.0, "REPLACE")
+        elif nz >= 0.47:
+            groups["torso"].add(idx, 1.0, "REPLACE")
+            groups["spine"].add(idx, 1.0, "REPLACE")
+            if nz >= 0.62:
+                groups["torso_upper"].add(idx, 1.0, "REPLACE")
+            else:
+                groups["torso_lower"].add(idx, 1.0, "REPLACE")
+            if v.co.y > 0.02:
+                groups["back"].add(idx, 1.0, "REPLACE")
+        else:
+            groups["legs"].add(idx, 1.0, "REPLACE")
+            if nz >= 0.27:
+                groups["legs_upper"].add(idx, 1.0, "REPLACE")
+                groups[f"thigh_{side}"].add(idx, 1.0, "REPLACE")
+            elif nz >= 0.05:
+                groups["lower_legs"].add(idx, 1.0, "REPLACE")
+                groups[f"shin_{side}"].add(idx, 1.0, "REPLACE")
+            else:
+                groups["feet"].add(idx, 1.0, "REPLACE")
+                groups[f"foot_{side}"].add(idx, 1.0, "REPLACE")
 
 
 def handle_add_face_features(params: dict[str, Any]) -> dict[str, Any]:

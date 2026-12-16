@@ -4,7 +4,7 @@
 
 本文档详细描述了 Blender MCP 提供的所有工具（Tools）及其参数。所有工具都通过 MCP 协议暴露，可在支持 MCP 的 IDE 中使用。
 
-状态说明（2026-03-10）：仓库当前已包含 56 个工具模块、380 个工具注册项。本文档目前对稳定/核心工具族最完整；`training`、`sport_character`、`style_presets`、`procedural_materials` 以及实验性的 automation 相关模块，仍建议结合源码与项目审查报告一并查看。
+状态说明（2026-10-30）：仓库当前已包含 58 个工具模块、388 个工具注册项。本文档目前对稳定/核心工具族最完整；`training`、`sport_character`、`style_presets`、`procedural_materials` 以及实验性的 automation 相关模块，仍建议结合源码与项目审查报告一并查看。
 
 ## 工具命名规范
 
@@ -862,6 +862,106 @@ blender_{category}_{action}
 |------|------|------|--------|------|
 | `filepath` | string | 是 | - | 文件路径 |
 | `load_ui` | bool | 否 | false | 加载 UI 布局 |
+
+---
+
+## 12. 自然语言建模 (NL Modeling)
+
+把英文或中文描述解析成确定性的建模计划，再在 Blender 中执行。解析完全在服务端完成
+（不连接 Blender、不调用外部大模型）；插件负责把计划变成 bmesh 图元、材质和可选场景。
+
+### blender_nl_build
+
+一步完成解析与建模。
+
+**参数**：
+| 参数 | 类型 | 必填 | 默认值 | 描述 |
+|------|------|------|--------|------|
+| `description` | string | 是 | - | 自然语言描述，支持中文/英文 |
+| `collection` | string | 否 | `NL_Build` | 接收物体的集合 |
+| `style` | string | 否 | - | 风格覆盖：`PIXEL`/`LOW_POLY`/`TOON`/`STYLIZED`/`HAND_PAINTED`/`SEMI_REALISTIC`/`PBR_REALISTIC`/`AAA` |
+| `auto_scene` | bool | 否 | false | 强制生成地面、三点布光与相机 |
+| `create_scene` | bool | 否 | true | 是否生成描述中要求的场景元素 |
+| `clear_defaults` | bool | 否 | true | 是否先删除默认 Cube/Camera/Light |
+| `seed` | int | 否 | - | 散落排布与随机旋转的种子 |
+
+### blender_nl_plan
+
+只解析成计划，不改动场景。适合先审阅或修改计划，再交给 `blender_nl_build_plan`。
+
+**参数**：`description`（必填）、`style`、`auto_scene`、`seed`
+
+### blender_nl_build_plan
+
+执行（可修改过的）计划。
+
+**参数**：
+| 参数 | 类型 | 必填 | 默认值 | 描述 |
+|------|------|------|--------|------|
+| `plan` | object | 是 | - | `blender_nl_plan` 返回的计划，可先编辑 |
+| `collection` | string | 否 | `NL_Build` | 目标集合 |
+| `create_scene` | bool | 否 | true | 是否生成计划中的场景元素 |
+| `clear_defaults` | bool | 否 | true | 是否先删除默认 Cube/Camera/Light |
+
+### blender_nl_library
+
+列出支持的资产、风格、颜色、材质、排布与位置关系词表。
+
+**参数**：无
+
+完整语法、词表与计划字段说明见 [NL_MODELING.md](NL_MODELING.md)。
+
+---
+
+## 13. 提示词生成大师 (Prompt Master)
+
+生成、增强美术提示词，并把提示词转成 Blender 建模任务书。
+
+### blender_prompt_generate
+
+生成优化后的提示词、负面提示词与多个变体。
+
+**参数**：
+| 参数 | 类型 | 必填 | 默认值 | 描述 |
+|------|------|------|--------|------|
+| `subject` | string | 是 | - | 提示词主体 |
+| `target` | string | 否 | `image` | `image`/`texture`/`3d_model`/`render`/`animation`/`blender_brief` |
+| `style` | string | 否 | - | 风格预设，如 `low_poly`、`cinematic`、`cyberpunk` |
+| `details` | string | 否 | - | 额外细节，原样加入 |
+| `material` | string | 否 | - | 材质预设：`wood`/`metal`/`gold`/`stone`/`fabric`/`glass`/`skin`/`leather`/`emissive`/`ceramic`/`plastic` |
+| `lighting` | string | 否 | - | `studio`/`golden_hour`/`dramatic`/`neon`/`overcast`/`moonlight`/`candle`/`flat`/`rim` |
+| `composition` | string | 否 | - | `three_quarter`/`front`/`side`/`top_down`/`close_up`/`wide`/`low_angle`/`isometric`/`portrait`/`diorama` |
+| `background` | string | 否 | - | `neutral`/`white`/`black`/`transparent`/`environment`/`gradient` |
+| `palette` | string | 否 | - | `warm`/`cool`/`vibrant`/`muted`/`monochrome`/`pastel`/`high_contrast`/`earthy`/`neon` |
+| `negative` | string | 否 | - | 追加的负面提示词 |
+| `variations` | int | 否 | 1 | 变体数量（1–8） |
+| `seed` | int | 否 | - | 变体种子 |
+
+### blender_prompt_enhance
+
+在已有提示词上补充风格、灯光、构图与目标标签，并返回 `changes` 说明改了什么。
+
+**参数**：`prompt`（必填）、`target`、`style`、`lighting`、`composition`、`details`、`negative`
+
+### blender_prompt_library
+
+列出全部 target/style/lighting/composition/material/background/palette 键名。
+
+**参数**：无
+
+### blender_prompt_to_modeling_brief
+
+把视觉创意转成建模任务书与 NL 建模计划；`auto_build=True` 时立即执行。
+
+**参数**：
+| 参数 | 类型 | 必填 | 默认值 | 描述 |
+|------|------|------|--------|------|
+| `subject` | string | 是 | - | 要建模的主体 |
+| `style` | string | 否 | `low_poly` | 风格预设 |
+| `details` | string | 否 | - | 额外细节 |
+| `material` | string | 否 | - | 主要材质提示 |
+| `auto_build` | bool | 否 | false | 是否立即在 Blender 中执行计划 |
+| `collection` | string | 否 | `NL_Build` | `auto_build=True` 时的目标集合 |
 
 ---
 

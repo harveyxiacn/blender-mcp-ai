@@ -31,12 +31,15 @@ from blender_mcp.tools.material import register_material_tools
 from blender_mcp.tools.mesh_edit_advanced import register_mesh_edit_advanced_tools
 from blender_mcp.tools.mocap import register_mocap_tools
 from blender_mcp.tools.modeling import register_modeling_tools
+from blender_mcp.tools.nl_modeling import register_nl_modeling_tools
 from blender_mcp.tools.nodes import register_node_tools
 from blender_mcp.tools.object import register_object_tools
+from blender_mcp.tools.organic import register_organic_tools
 from blender_mcp.tools.physics import register_physics_tools
 from blender_mcp.tools.pipeline import register_pipeline_tools
 from blender_mcp.tools.preferences import register_preferences_tools
 from blender_mcp.tools.procedural_materials import register_procedural_material_tools
+from blender_mcp.tools.prompt_master import register_prompt_master_tools
 from blender_mcp.tools.quality_audit import register_quality_audit_tools
 from blender_mcp.tools.quick import register_quick_tools
 from blender_mcp.tools.reference import register_reference_tools
@@ -114,4 +117,7 @@ __all__ = [
     "register_describe_tools",
     "register_checkpoint_tools",
     "register_quick_tools",
+    "register_nl_modeling_tools",
+    "register_prompt_master_tools",
+    "register_organic_tools",
 ]

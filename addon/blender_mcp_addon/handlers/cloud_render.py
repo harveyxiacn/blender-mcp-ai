@@ -121,16 +121,28 @@ def handle_submit(params: dict[str, Any]) -> dict[str, Any]:
 
         # Handle by service type
         if CLOUD_CONFIG["service"] == "local":
-            # Local rendering
-            CLOUD_CONFIG["jobs"][job_id]["status"] = "rendering"
-
-            # Render in background (async)
-            # Note: Actual implementation needs threads or subprocesses
-            bpy.ops.render.render("INVOKE_DEFAULT", animation=True)
-
-            CLOUD_CONFIG["jobs"][job_id]["status"] = "completed"
+            # Local rendering: mark honestly as running/started (or completed only on sync render)
+            CLOUD_CONFIG["jobs"][job_id]["status"] = "running"
+            if bpy.app.background:
+                bpy.ops.render.render(animation=(frame_end > frame_start), write_still=(frame_end == frame_start))
+                CLOUD_CONFIG["jobs"][job_id]["status"] = "completed"
+                CLOUD_CONFIG["jobs"][job_id]["progress"] = 100
+            else:
+                bpy.ops.render.render("INVOKE_DEFAULT", animation=(frame_end > frame_start))
         else:
-            # External service
+            # External service requires real API key / server endpoint
+            if not CLOUD_CONFIG.get("api_key") and not CLOUD_CONFIG.get("server_url"):
+                CLOUD_CONFIG["jobs"][job_id]["status"] = "failed"
+                return {
+                    "success": False,
+                    "error": {
+                        "code": "PROVIDER_NOT_CONFIGURED",
+                        "message": (
+                            f"Cloud render provider '{CLOUD_CONFIG['service']}' is not configured. "
+                            "Configure api_key/server_url via blender_cloud_render_setup or switch service to 'local'."
+                        ),
+                    },
+                }
             CLOUD_CONFIG["jobs"][job_id]["status"] = "queued"
 
         return {
@@ -138,6 +150,7 @@ def handle_submit(params: dict[str, Any]) -> dict[str, Any]:
             "data": {
                 "job_id": job_id,
                 "service": CLOUD_CONFIG["service"],
+                "status": CLOUD_CONFIG["jobs"][job_id]["status"],
                 "frame_range": [frame_start, frame_end],
                 "total_frames": frame_end - frame_start + 1,
                 "blend_file": blend_path,

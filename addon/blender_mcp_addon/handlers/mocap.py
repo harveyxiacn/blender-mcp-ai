@@ -10,6 +10,13 @@ from typing import Any
 
 import bpy
 
+from .compat import (
+    assign_action,
+    find_action_fcurve,
+    get_action_fcurves,
+    new_action_fcurve,
+)
+
 
 def handle_import(params: dict[str, Any]) -> dict[str, Any]:
     """Import motion capture data"""
@@ -85,7 +92,7 @@ def handle_retarget(params: dict[str, Any]) -> dict[str, Any]:
     """Retarget action"""
     source_name = params.get("source_armature", "")
     target_name = params.get("target_armature", "")
-    bone_mapping = params.get("bone_mapping", {})
+    bone_mapping = params.get("bone_mapping") or {}
 
     source = bpy.data.objects.get(source_name)
     target = bpy.data.objects.get(target_name)
@@ -133,7 +140,7 @@ def handle_retarget(params: dict[str, Any]) -> dict[str, Any]:
                     bone_mapping[source_bone.name] = source_bone.name
 
         # Copy FCurves
-        for fcurve in source_action.fcurves:
+        for fcurve in get_action_fcurves(source_action):
             # Parse data path
             data_path = fcurve.data_path
 
@@ -151,8 +158,8 @@ def handle_retarget(params: dict[str, Any]) -> dict[str, Any]:
                         new_data_path = data_path.replace(f'"{bone_name}"', f'"{target_bone_name}"')
 
                         # Copy FCurve
-                        new_fcurve = new_action.fcurves.new(
-                            data_path=new_data_path, index=fcurve.array_index
+                        new_fcurve = new_action_fcurve(
+                            new_action, new_data_path, fcurve.array_index
                         )
 
                         # Copy keyframes
@@ -162,7 +169,7 @@ def handle_retarget(params: dict[str, Any]) -> dict[str, Any]:
                     continue
 
         # Assign new action
-        target.animation_data.action = new_action
+        assign_action(target, new_action)
 
         return {
             "success": True,
@@ -229,7 +236,7 @@ def handle_clean(params: dict[str, Any]) -> dict[str, Any]:
             bpy.ops.object.mode_set(mode="OBJECT")
 
         # Remove redundant keyframes
-        for fcurve in action.fcurves:
+        for fcurve in get_action_fcurves(action):
             # Remove nearly identical consecutive keyframes
             points_to_remove = []
             prev_value = None
@@ -294,18 +301,18 @@ def handle_blend(params: dict[str, Any]) -> dict[str, Any]:
 
         # Get all data paths
         all_paths = set()
-        for fc in action1.fcurves:
+        for fc in get_action_fcurves(action1):
             all_paths.add((fc.data_path, fc.array_index))
-        for fc in action2.fcurves:
+        for fc in get_action_fcurves(action2):
             all_paths.add((fc.data_path, fc.array_index))
 
         # Blend each FCurve
         for data_path, array_index in all_paths:
-            fc1 = action1.fcurves.find(data_path, index=array_index)
-            fc2 = action2.fcurves.find(data_path, index=array_index)
+            fc1 = find_action_fcurve(action1, data_path, array_index)
+            fc2 = find_action_fcurve(action2, data_path, array_index)
 
             if fc1 or fc2:
-                new_fc = blended_action.fcurves.new(data_path=data_path, index=array_index)
+                new_fc = new_action_fcurve(blended_action, data_path, array_index)
 
                 # Get all keyframe time points
                 frames = set()
@@ -327,7 +334,7 @@ def handle_blend(params: dict[str, Any]) -> dict[str, Any]:
         # Assign blended action
         if not armature.animation_data:
             armature.animation_data_create()
-        armature.animation_data.action = blended_action
+        assign_action(armature, blended_action)
 
         return {
             "success": True,

@@ -2,15 +2,30 @@
 AI-assisted modeling handler
 
 Handles AI texture generation, material creation, and related commands.
-Note: Actual AI service calls should be performed on the MCP server side; this handles Blender-side operations.
+
+Image generation is only performed when a real provider is configured:
+
+* ``provider="local"`` + ``local_url`` -> Automatic1111/Forge compatible
+  ``POST {local_url}/sdapi/v1/txt2img``
+* ``provider in ("openai", "openai_compatible")`` + ``api_key`` (+ optional
+  ``base_url``) -> ``POST {base_url}/images/generations``
+
+Without a configured provider the generation commands return
+``PROVIDER_NOT_CONFIGURED`` instead of fabricating blank images.
 """
 
+import base64
+import json
 import os
 import tempfile
+import time
+import urllib.error
+import urllib.request
 from typing import Any
 
 import bpy
 
+from .compat import set_bsdf_input
 from .node_utils import find_principled_bsdf as get_principled_bsdf
 
 # AI configuration storage
@@ -18,8 +33,106 @@ AI_CONFIG = {
     "provider": "stability",
     "api_key": None,
     "local_url": "http://127.0.0.1:7860",
+    "base_url": "https://api.openai.com/v1",
+    "rembg_url": None,
     "model": "sdxl-1.0",
 }
+
+_HTTP_TIMEOUT = 180
+
+
+def _provider_error(feature: str) -> dict[str, Any]:
+    return {
+        "success": False,
+        "error": {
+            "code": "PROVIDER_NOT_CONFIGURED",
+            "message": (
+                f"{feature} requires a configured image-generation provider. "
+                "Call blender_ai_config with provider='local' + local_url "
+                "(Automatic1111/Forge API) or provider='openai_compatible' + api_key "
+                "(+ base_url). No placeholder image was created."
+            ),
+        },
+    }
+
+
+def _provider_ready() -> bool:
+    provider = AI_CONFIG.get("provider")
+    if provider == "local":
+        return bool(AI_CONFIG.get("local_url"))
+    if provider in ("openai", "openai_compatible"):
+        return bool(AI_CONFIG.get("api_key"))
+    return False
+
+
+def _http_json(url: str, payload: dict, headers: dict | None = None) -> dict:
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", **(headers or {})},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=_HTTP_TIMEOUT) as resp:  # noqa: S310
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _generate_png_bytes(prompt: str, width: int, height: int, negative: str = "") -> bytes:
+    """Call the configured provider and return raw image bytes (raises on failure)."""
+    provider = AI_CONFIG["provider"]
+    if provider == "local":
+        url = AI_CONFIG["local_url"].rstrip("/") + "/sdapi/v1/txt2img"
+        data = _http_json(
+            url,
+            {
+                "prompt": prompt,
+                "negative_prompt": negative,
+                "width": width,
+                "height": height,
+                "steps": 25,
+            },
+        )
+        images = data.get("images") or []
+        if not images:
+            raise RuntimeError("Local service returned no images")
+        return base64.b64decode(images[0])
+
+    base = (AI_CONFIG.get("base_url") or "https://api.openai.com/v1").rstrip("/")
+    data = _http_json(
+        base + "/images/generations",
+        {
+            "model": AI_CONFIG.get("model") or "gpt-image-1",
+            "prompt": prompt,
+            "size": f"{width}x{height}",
+            "n": 1,
+            "response_format": "b64_json",
+        },
+        {"Authorization": f"Bearer {AI_CONFIG['api_key']}"},
+    )
+    items = data.get("data") or []
+    if not items:
+        raise RuntimeError("Provider returned no images")
+    item = items[0]
+    if item.get("b64_json"):
+        return base64.b64decode(item["b64_json"])
+    if item.get("url"):
+        with urllib.request.urlopen(item["url"], timeout=_HTTP_TIMEOUT) as resp:  # noqa: S310
+            return resp.read()
+    raise RuntimeError("Provider response has neither b64_json nor url")
+
+
+def _generate_image(prompt: str, width: int, height: int, negative: str = ""):
+    """Generate, save, load and validate an image. Returns (bpy image, path)."""
+    raw = _generate_png_bytes(prompt, width, height, negative)
+    if not raw or len(raw) < 64:
+        raise RuntimeError("Provider returned empty image data")
+    path = os.path.join(tempfile.gettempdir(), f"ai_gen_{int(time.time() * 1000)}.png")
+    with open(path, "wb") as fh:
+        fh.write(raw)
+    img = bpy.data.images.load(path)
+    if img.size[0] <= 0 or img.size[1] <= 0:
+        bpy.data.images.remove(img)
+        raise RuntimeError("Generated file is not a valid image")
+    return img, path
 
 
 def handle_config(params: dict[str, Any]) -> dict[str, Any]:
@@ -27,14 +140,9 @@ def handle_config(params: dict[str, Any]) -> dict[str, Any]:
     global AI_CONFIG
 
     try:
-        if params.get("provider"):
-            AI_CONFIG["provider"] = params["provider"]
-        if params.get("api_key"):
-            AI_CONFIG["api_key"] = params["api_key"]
-        if params.get("local_url"):
-            AI_CONFIG["local_url"] = params["local_url"]
-        if params.get("model"):
-            AI_CONFIG["model"] = params["model"]
+        for key in ("provider", "api_key", "local_url", "base_url", "rembg_url", "model"):
+            if params.get(key):
+                AI_CONFIG[key] = params[key]
 
         return {
             "success": True,
@@ -43,6 +151,7 @@ def handle_config(params: dict[str, Any]) -> dict[str, Any]:
                 "model": AI_CONFIG["model"],
                 "local_url": AI_CONFIG["local_url"] if AI_CONFIG["provider"] == "local" else None,
                 "api_key_set": bool(AI_CONFIG["api_key"]),
+                "ready": _provider_ready(),
             },
         }
 
@@ -51,73 +160,65 @@ def handle_config(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def handle_texture_generate(params: dict[str, Any]) -> dict[str, Any]:
-    """AI texture generation"""
+    """AI texture generation (real provider required)"""
     prompt = params.get("prompt")
-    params.get("negative_prompt", "")
-    width = params.get("width", 1024)
-    height = params.get("height", 1024)
+    negative = params.get("negative_prompt") or ""
+    width = params.get("width") or 1024
+    height = params.get("height") or 1024
     seamless = params.get("seamless", True)
-    apply_to = params.get("apply_to", "")
+    apply_to = params.get("apply_to") or ""
+
+    if not prompt:
+        return {
+            "success": False,
+            "error": {"code": "MISSING_PROMPT", "message": "'prompt' is required"},
+        }
+    if not _provider_ready():
+        return _provider_error("texture_generate")
 
     try:
-        # Note: Actual AI generation should be done on the MCP server side
-        # Here we simulate generation and handle Blender-side operations
-
-        # Build full prompt
         full_prompt = prompt
         if seamless:
             full_prompt += ", seamless texture, tileable, pattern"
 
-        # Create a temporary solid color texture as a placeholder
-        # In the actual implementation, the MCP server would call the AI API to generate and save images
-        temp_dir = tempfile.gettempdir()
-        os.path.join(temp_dir, f"ai_texture_{hash(prompt)}.png")
+        img, path = _generate_image(full_prompt, width, height, negative)
+        img.name = f"AI_{prompt[:20]}"
 
-        # Create new image
-        img = bpy.data.images.new(name=f"AI_{prompt[:20]}", width=width, height=height, alpha=True)
-
-        # If a target object is specified
+        applied = False
         if apply_to:
             obj = bpy.data.objects.get(apply_to)
             if obj and obj.type == "MESH":
-                # Create material
                 mat = bpy.data.materials.new(name=f"AI_Material_{prompt[:15]}")
                 mat.use_nodes = True
                 nodes = mat.node_tree.nodes
                 links = mat.node_tree.links
-
-                # Clear default nodes
                 nodes.clear()
 
-                # Create nodes
                 output = nodes.new("ShaderNodeOutputMaterial")
                 output.location = (300, 0)
-
                 bsdf = nodes.new("ShaderNodeBsdfPrincipled")
                 bsdf.location = (0, 0)
-
                 tex_node = nodes.new("ShaderNodeTexImage")
                 tex_node.location = (-300, 0)
                 tex_node.image = img
 
-                # Connect
                 links.new(tex_node.outputs["Color"], bsdf.inputs["Base Color"])
                 links.new(bsdf.outputs["BSDF"], output.inputs["Surface"])
 
-                # Apply material
                 if obj.data.materials:
                     obj.data.materials[0] = mat
                 else:
                     obj.data.materials.append(mat)
+                applied = True
 
         return {
             "success": True,
             "data": {
                 "image_name": img.name,
+                "path": path,
                 "prompt": full_prompt,
-                "size": [width, height],
-                "applied_to": apply_to,
-                "note": "AI generation requires API configuration. Use blender_ai_config to set up.",
+                "size": [img.size[0], img.size[1]],
+                "applied_to": apply_to if applied else "",
             },
         }
 
@@ -126,13 +227,20 @@ def handle_texture_generate(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def handle_concept_art(params: dict[str, Any]) -> dict[str, Any]:
-    """Generate concept art"""
+    """Generate concept art (real provider required)"""
     prompt = params.get("prompt")
-    style = params.get("style", "realistic")
-    aspect_ratio = params.get("aspect_ratio", "16:9")
+    style = params.get("style") or "realistic"
+    aspect_ratio = params.get("aspect_ratio") or "16:9"
+
+    if not prompt:
+        return {
+            "success": False,
+            "error": {"code": "MISSING_PROMPT", "message": "'prompt' is required"},
+        }
+    if not _provider_ready():
+        return _provider_error("concept_art")
 
     try:
-        # Parse aspect ratio
         ratio_map = {
             "16:9": (1920, 1080),
             "1:1": (1024, 1024),
@@ -141,29 +249,25 @@ def handle_concept_art(params: dict[str, Any]) -> dict[str, Any]:
         }
         width, height = ratio_map.get(aspect_ratio, (1920, 1080))
 
-        # Add style prompts
         style_prompts = {
             "realistic": "photorealistic, detailed, high quality",
             "anime": "anime style, cel shaded, vibrant colors",
             "cartoon": "cartoon style, bold lines, stylized",
             "sketch": "pencil sketch, line art, concept art drawing",
         }
-
         full_prompt = f"{prompt}, {style_prompts.get(style, '')}"
 
-        # Create image placeholder
-        img = bpy.data.images.new(
-            name=f"Concept_{prompt[:20]}", width=width, height=height, alpha=False
-        )
+        img, path = _generate_image(full_prompt, width, height)
+        img.name = f"Concept_{prompt[:20]}"
 
         return {
             "success": True,
             "data": {
                 "image_name": img.name,
+                "path": path,
                 "prompt": full_prompt,
                 "style": style,
-                "size": [width, height],
-                "note": "AI generation requires API configuration.",
+                "size": [img.size[0], img.size[1]],
             },
         }
 
@@ -236,7 +340,7 @@ def handle_material_from_text(params: dict[str, Any]) -> dict[str, Any]:
         elif any(word in desc_lower for word in ["glass", "transparent", "crystal"]):
             bsdf.inputs["Metallic"].default_value = 0.0
             bsdf.inputs["Roughness"].default_value = 0.0
-            bsdf.inputs["Transmission"].default_value = 1.0
+            set_bsdf_input(bsdf, "Transmission", 1.0)
             bsdf.inputs["IOR"].default_value = 1.45
 
         # Fabric
@@ -255,7 +359,7 @@ def handle_material_from_text(params: dict[str, Any]) -> dict[str, Any]:
         elif any(word in desc_lower for word in ["plastic"]):
             bsdf.inputs["Metallic"].default_value = 0.0
             bsdf.inputs["Roughness"].default_value = 0.3
-            bsdf.inputs["Specular IOR Level"].default_value = 0.5
+            set_bsdf_input(bsdf, "Specular", 0.5)
 
         # Apply material
         if obj.type == "MESH":
@@ -278,35 +382,44 @@ def handle_material_from_text(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def handle_upscale(params: dict[str, Any]) -> dict[str, Any]:
-    """AI texture upscaling"""
+    """Upscale an image using Blender's resampling (NOT AI super-resolution)."""
     image_path = params.get("image_path")
-    scale = params.get("scale", 2)
+    scale = params.get("scale") or 2
 
     try:
-        # Check if image exists
-        if not os.path.exists(image_path):
+        if not image_path or not os.path.exists(image_path):
             return {
                 "success": False,
                 "error": {"code": "IMAGE_NOT_FOUND", "message": f"Image not found: {image_path}"},
             }
 
-        # Load image
         img = bpy.data.images.load(image_path)
         original_size = [img.size[0], img.size[1]]
 
-        # Calculate new dimensions
-        new_width = original_size[0] * scale
-        new_height = original_size[1] * scale
+        new_width = max(1, int(original_size[0] * scale))
+        new_height = max(1, int(original_size[1] * scale))
 
-        # Note: Actual AI upscaling needs to be done on the MCP server side
-        # Here we use Blender's scaling as a placeholder
+        # Plain resampling; real AI upscaling needs an external provider.
         img.scale(new_width, new_height)
 
-        # Save
-        output_path = image_path.replace(".", f"_x{scale}.")
+        base, _ext = os.path.splitext(image_path)
+        output_path = f"{base}_x{scale}.png"
         img.filepath_raw = output_path
         img.file_format = "PNG"
         img.save()
+
+        # Verify the written file really has the requested pixel size
+        check = bpy.data.images.load(output_path, check_existing=False)
+        actual = [check.size[0], check.size[1]]
+        bpy.data.images.remove(check)
+        if actual != [new_width, new_height]:
+            return {
+                "success": False,
+                "error": {
+                    "code": "UPSCALE_VERIFY_FAILED",
+                    "message": f"Output size {actual} != expected {[new_width, new_height]}",
+                },
+            }
 
         return {
             "success": True,
@@ -314,9 +427,10 @@ def handle_upscale(params: dict[str, Any]) -> dict[str, Any]:
                 "input": image_path,
                 "output": output_path,
                 "original_size": original_size,
-                "new_size": [new_width, new_height],
+                "new_size": actual,
                 "scale": scale,
-                "note": "True AI upscaling requires API configuration.",
+                "method": "RESAMPLE",
+                "note": "Resampled with Blender img.scale(); not AI super-resolution.",
             },
         }
 
@@ -325,27 +439,43 @@ def handle_upscale(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def handle_remove_background(params: dict[str, Any]) -> dict[str, Any]:
-    """Background removal"""
+    """Background removal via a configured rembg-compatible HTTP service."""
     image_path = params.get("image_path")
     output_path = params.get("output_path")
 
-    try:
-        if not os.path.exists(image_path):
-            return {
-                "success": False,
-                "error": {"code": "IMAGE_NOT_FOUND", "message": f"Image not found: {image_path}"},
-            }
+    if not image_path or not os.path.exists(image_path):
+        return {
+            "success": False,
+            "error": {"code": "IMAGE_NOT_FOUND", "message": f"Image not found: {image_path}"},
+        }
+    rembg_url = AI_CONFIG.get("rembg_url")
+    if not rembg_url:
+        return _provider_error("remove_background (set rembg_url via blender_ai_config)")
 
-        # Generate output path
+    try:
         if not output_path:
-            base, ext = os.path.splitext(image_path)
+            base, _ext = os.path.splitext(image_path)
             output_path = f"{base}_nobg.png"
 
-        # Load image
-        img = bpy.data.images.load(image_path)
+        with open(image_path, "rb") as fh:
+            body = fh.read()
+        req = urllib.request.Request(
+            rembg_url,
+            data=body,
+            headers={"Content-Type": "application/octet-stream"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=_HTTP_TIMEOUT) as resp:  # noqa: S310
+            out = resp.read()
+        if not out or len(out) < 64:
+            raise RuntimeError("Service returned empty image data")
+        with open(output_path, "wb") as fh:
+            fh.write(out)
 
-        # Note: Actual background removal requires an AI service
-        # Here we only return information
+        img = bpy.data.images.load(output_path)
+        if img.size[0] <= 0 or img.size[1] <= 0:
+            bpy.data.images.remove(img)
+            raise RuntimeError("Output is not a valid image")
 
         return {
             "success": True,
@@ -353,7 +483,7 @@ def handle_remove_background(params: dict[str, Any]) -> dict[str, Any]:
                 "input": image_path,
                 "output": output_path,
                 "image_name": img.name,
-                "note": "AI background removal requires API configuration.",
+                "size": [img.size[0], img.size[1]],
             },
         }
 
@@ -362,18 +492,23 @@ def handle_remove_background(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def handle_image_to_reference(params: dict[str, Any]) -> dict[str, Any]:
-    """Generate image and set as reference"""
+    """Generate image (real provider required) and set as reference"""
     prompt = params.get("prompt")
     as_background = params.get("as_background", False)
 
+    if not prompt:
+        return {
+            "success": False,
+            "error": {"code": "MISSING_PROMPT", "message": "'prompt' is required"},
+        }
+    if not _provider_ready():
+        return _provider_error("image_to_reference")
+
     try:
-        # Create reference image placeholder
-        img = bpy.data.images.new(
-            name=f"Reference_{prompt[:20]}", width=1920, height=1080, alpha=True
-        )
+        img, path = _generate_image(prompt, 1024, 1024)
+        img.name = f"Reference_{prompt[:20]}"
 
         if as_background:
-            # Set as world background
             world = bpy.context.scene.world
             if not world:
                 world = bpy.data.worlds.new("World")
@@ -383,7 +518,6 @@ def handle_image_to_reference(params: dict[str, Any]) -> dict[str, Any]:
             nodes = world.node_tree.nodes
             links = world.node_tree.links
 
-            # Add environment texture node
             env_tex = nodes.new("ShaderNodeTexEnvironment")
             env_tex.image = img
 
@@ -391,7 +525,6 @@ def handle_image_to_reference(params: dict[str, Any]) -> dict[str, Any]:
             if bg:
                 links.new(env_tex.outputs["Color"], bg.inputs["Color"])
         else:
-            # Create as empty object reference image
             bpy.ops.object.empty_add(type="IMAGE", location=(0, -5, 0))
             empty = bpy.context.active_object
             empty.name = f"Reference_{prompt[:15]}"
@@ -402,9 +535,9 @@ def handle_image_to_reference(params: dict[str, Any]) -> dict[str, Any]:
             "success": True,
             "data": {
                 "image_name": img.name,
+                "path": path,
                 "prompt": prompt,
                 "as_background": as_background,
-                "note": "AI generation requires API configuration.",
             },
         }
 

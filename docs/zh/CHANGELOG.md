@@ -4,6 +4,36 @@ Blender MCP 的所有重要变更记录。
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [未发布]
+
+### 新增
+
+- **自然语言建模（`nl_modeling`）** —— 4 个核心工具，把英文或中文描述直接变成
+  Blender 场景：`blender_nl_build`（一步建模）、`blender_nl_plan`（只解析、不动场景）、
+  `blender_nl_build_plan`（执行修改后的计划）、`blender_nl_library`（词表查询）。
+  解析器完全本地、确定性运行，不依赖外部大模型或网络。支持数量（英文单词、阿拉伯数字、
+  中文数字）、尺寸、颜色、材质、35 种内置资产、排布（`一排`、`围成一圈`、`方阵`、
+  `散落`、`堆叠`）、位置关系（`上面`、`旁边`、`后面`、`前面`）以及场景关键字
+  （地面、灯光、相机）。无法识别的名词会生成同名占位体并写入 `warnings`，不会被静默丢弃。
+  几何全部用 bmesh 构建（不调用 `bpy.ops` 建网格），按计划风格（PIXEL → AAA）着色，
+  相机按场景实际包围盒自动取景。
+- **提示词生成大师（`prompt_master`）** —— 4 个核心工具：`blender_prompt_generate`
+  按目标/风格/灯光/构图/材质/背景/色调组合出提示词、负面提示词与可复现变体；
+  `blender_prompt_enhance` 增强已有提示词并返回 `changes` 说明改动；
+  `blender_prompt_library` 列出全部键名；`blender_prompt_to_modeling_brief`
+  把视觉创意映射为 Blender 风格，返回建模任务书（形体、材质方向、验收标准）与 NL 建模计划，
+  `auto_build=True` 时立即建模。
+- **`docs/en/NL_MODELING.md`** / **`docs/zh/NL_MODELING.md`** —— 语法、资产词表、
+  计划字段与提示词大师指南，附示例渲染图。
+
+### 变更
+
+- `nl_modeling` 与 `prompt_master` 纳入 `CORE_MODULES`，8 个工具在所有配置下都可用，
+  无需激活技能组。工具总数更新为 58 个模块、388 个工具（`minimal` 43、`skill` 46、
+  `focused` 132、`standard` 194、`extended` 223、`full` 385），README 与相关文档已同步。
+- `prompt_master` 是纯服务端模块（负责生成提示词，建模委托给 `nl_modeling`），
+  因此列在一致性测试的「仅服务端」已知清单中。
+
 ## [0.4.0] - 2026-10-13
 
 ### 变更

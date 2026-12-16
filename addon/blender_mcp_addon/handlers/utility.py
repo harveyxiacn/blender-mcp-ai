@@ -106,6 +106,9 @@ def _make_restricted_builtins() -> dict:
     # __import__ is needed for 'import' statements to work in exec'd code.
     # Safety is enforced by _check_code_safety() which blocks dangerous modules.
     allowed["__import__"] = builtins.__import__
+    # Needed so ``class`` statements work inside exec'd code.
+    allowed["__build_class__"] = builtins.__build_class__
+    allowed["__name__"] = "__blender_mcp_exec__"
     return allowed
 
 
@@ -209,11 +212,11 @@ def handle_viewport_screenshot(params: dict[str, Any]) -> dict[str, Any]:
                 for region in area.regions:
                     if region.type == "WINDOW":
                         # Render viewport via OpenGL
-                        override = bpy.context.copy()
-                        override["area"] = area
-                        override["region"] = region
+                        override = {"area": area, "region": region}
 
-                        bpy.ops.render.opengl(override, write_still=True)
+                        # Blender 3.2+/4.x/5.x: positional override dict is removed
+                        with bpy.context.temp_override(**override):
+                            bpy.ops.render.opengl(write_still=True)
 
                         # Save the rendered image
                         bpy.data.images["Render Result"].save_render(output_path)

@@ -382,41 +382,118 @@ def handle_clothing_add(params: dict[str, Any]) -> dict[str, Any]:
 
     clothing_mat = _create_material(f"{character_name}_{clothing_type}", color, roughness=0.6)
 
-    if clothing_type in ["shirt", "jacket", "uniform", "sportswear"]:
-        # Top - wraps body
+    created_parts: list[str] = []
+
+    if clothing_type in ["shirt", "jacket", "uniform", "sportswear", "jersey"]:
+        # Top - wraps body with explicit clearance + solidify thickness
         bpy.ops.mesh.primitive_cube_add(location=body.location)
         clothing = bpy.context.active_object
         clothing.name = f"{character_name}_Clothing_{clothing_type}"
-        clothing.scale = [body.scale[0] * 1.1, body.scale[1] * 1.1, body.scale[2] * 0.7]
+        clothing.scale = [body.scale[0] * 1.12, body.scale[1] * 1.12, body.scale[2] * 0.78]
+        subsurf = clothing.modifiers.new("Smooth", "SUBSURF")
+        subsurf.levels = 1
+        subsurf.render_levels = 2
+        solid = clothing.modifiers.new("Thickness", "SOLIDIFY")
+        solid.thickness = 0.003
+        solid.offset = 1.0
         _assign_material(clothing, clothing_mat)
+        created_parts.append(clothing.name)
+
+    elif clothing_type == "shorts":
+        # Fitted shorts: waist/pelvis band + upper thigh cuffs with positive clearance
+        waist_z = body.location[2] - body.dimensions[2] * 0.42
+        bpy.ops.mesh.primitive_cylinder_add(
+            vertices=24,
+            radius=max(body.dimensions[0], body.dimensions[1]) * 0.56,
+            depth=body.dimensions[2] * 0.34,
+            location=[body.location[0], body.location[1], waist_z],
+        )
+        waist_band = bpy.context.active_object
+        waist_band.name = f"{character_name}_Clothing_shorts"
+        waist_band.scale = [1.0, max(0.75, body.dimensions[1] / max(0.01, body.dimensions[0])), 1.0]
+        subsurf = waist_band.modifiers.new("Smooth", "SUBSURF")
+        subsurf.levels = 1
+        solid = waist_band.modifiers.new("Thickness", "SOLIDIFY")
+        solid.thickness = 0.003
+        solid.offset = 1.0
+        _assign_material(waist_band, clothing_mat)
+        created_parts.append(waist_band.name)
+
+        for side in ["L", "R"]:
+            leg = bpy.data.objects.get(f"{character_name}_Leg_{side}")
+            if leg:
+                cuff_depth = leg.dimensions[2] * 0.42
+                cuff_z = leg.location[2] + leg.dimensions[2] * 0.28
+                bpy.ops.mesh.primitive_cylinder_add(
+                    vertices=20,
+                    radius=max(leg.dimensions[0], leg.dimensions[1]) * 0.62,
+                    depth=cuff_depth,
+                    location=[leg.location[0], leg.location[1], cuff_z],
+                )
+                cuff = bpy.context.active_object
+                cuff.name = f"{character_name}_Shorts_{side}"
+                solid_c = cuff.modifiers.new("Thickness", "SOLIDIFY")
+                solid_c.thickness = 0.003
+                solid_c.offset = 1.0
+                _assign_material(cuff, clothing_mat)
+                created_parts.append(cuff.name)
 
     elif clothing_type == "pants":
-        # Pants - wraps legs
+        # Pants - wraps legs with positive clearance
         for side in ["L", "R"]:
             leg = bpy.data.objects.get(f"{character_name}_Leg_{side}")
             if leg:
                 bpy.ops.mesh.primitive_cylinder_add(
-                    radius=leg.dimensions[0] * 0.6,
-                    depth=leg.dimensions[2] * 1.05,
+                    vertices=20,
+                    radius=max(leg.dimensions[0], leg.dimensions[1]) * 0.60,
+                    depth=leg.dimensions[2] * 1.02,
                     location=leg.location,
                 )
                 pants = bpy.context.active_object
                 pants.name = f"{character_name}_Pants_{side}"
+                solid_p = pants.modifiers.new("Thickness", "SOLIDIFY")
+                solid_p.thickness = 0.003
+                solid_p.offset = 1.0
                 _assign_material(pants, clothing_mat)
+                created_parts.append(pants.name)
 
     elif clothing_type == "dress":
         # Dress
         bpy.ops.mesh.primitive_cone_add(
-            radius1=body.scale[0] * 2,
-            radius2=body.scale[0] * 0.8,
-            depth=body.scale[2] * 2,
+            vertices=24,
+            radius1=body.scale[0] * 2.0,
+            radius2=body.scale[0] * 0.85,
+            depth=body.scale[2] * 2.0,
             location=[body.location[0], body.location[1], body.location[2] - body.scale[2] * 0.5],
         )
         dress = bpy.context.active_object
         dress.name = f"{character_name}_Clothing_dress"
+        solid_d = dress.modifiers.new("Thickness", "SOLIDIFY")
+        solid_d.thickness = 0.003
+        solid_d.offset = 1.0
         _assign_material(dress, clothing_mat)
+        created_parts.append(dress.name)
 
-    return {"success": True, "data": {"clothing_type": clothing_type}}
+    else:
+        return {
+            "success": False,
+            "error": {
+                "code": "UNSUPPORTED_CLOTHING_TYPE",
+                "message": (
+                    f"Unsupported clothing_type '{clothing_type}'. "
+                    "Supported: shirt, jacket, uniform, sportswear, jersey, shorts, pants, dress."
+                ),
+            },
+        }
+
+    return {
+        "success": True,
+        "data": {
+            "clothing_type": clothing_type,
+            "clothing_object": created_parts[0] if created_parts else None,
+            "parts": created_parts,
+        },
+    }
 
 
 def handle_hair_create(params: dict[str, Any]) -> dict[str, Any]:
@@ -515,28 +592,59 @@ def handle_hair_create(params: dict[str, Any]) -> dict[str, Any]:
         _assign_material(ponytail, hair_mat)
 
     elif hair_style == "spiky":
-        # Spiky hairstyle
-        for i in range(8):
-            angle = i * (2 * math.pi / 8)
-            x = head.location[0] + math.cos(angle) * head.dimensions[0] * 0.3
-            y = head.location[1] + math.sin(angle) * head.dimensions[1] * 0.3
+        # Layered curved tapered hair locks over a fitted scalp cap (replaces crude cones)
+        bpy.ops.mesh.primitive_uv_sphere_add(
+            segments=24,
+            ring_count=16,
+            radius=hair_r * 0.96,
+            location=[head.location[0], hair_y, hair_z],
+        )
+        scalp = bpy.context.active_object
+        scalp.name = f"{character_name}_Hair_Scalp"
+        scalp.scale = [1.0, 1.02, 0.72]
+        _assign_material(scalp, hair_mat)
 
-            bpy.ops.mesh.primitive_cone_add(
-                radius1=head.dimensions[0] * 0.1 * volume,
-                radius2=0,
-                depth=head.dimensions[2] * 0.4 * volume,
-                location=[x, y, hair_z + head.dimensions[2] * 0.1],
-            )
-            spike = bpy.context.active_object
-            spike.name = f"{character_name}_Hair_Spike_{i}"
-            spike.rotation_euler = [math.cos(angle) * 0.3, math.sin(angle) * 0.3, 0]
-            _assign_material(spike, hair_mat)
+        # Build curved tapered locks via Bezier curves with bevel + taper
+        lock_count = 12
+        for i in range(lock_count):
+            angle = (i / lock_count) * math.tau
+            # Keep forehead clearer on front (-Y) while adding bangs
+            is_front = math.sin(angle) < -0.35
+            rx = head.dimensions[0] * 0.46
+            ry = head.dimensions[1] * 0.46
+            rz = head.dimensions[2] * 0.46
+            base_x = head.location[0] + math.cos(angle) * rx * 0.75
+            base_y = head.location[1] + math.sin(angle) * ry * 0.75
+            base_z = hair_z + rz * (0.12 if not is_front else 0.22)
+
+            curve_data = bpy.data.curves.new(f"{character_name}_HairLock_{i}", type="CURVE")
+            curve_data.dimensions = "3D"
+            curve_data.bevel_depth = head.dimensions[0] * (0.065 if is_front else 0.08) * volume
+            curve_data.bevel_resolution = 4
+            curve_data.use_fill_caps = True
+            spline = curve_data.splines.new("POLY")
+            pts = 5
+            spline.points.add(pts - 1)
+            out_scale = 0.22 if is_front else 0.34
+            drop = -rz * (0.35 if is_front else 0.12)
+            for k in range(pts):
+                t = k / (pts - 1)
+                arch = math.sin(t * math.pi) * rz * 0.18 * volume
+                px = base_x + math.cos(angle) * rx * out_scale * t * volume
+                py = base_y + math.sin(angle) * ry * out_scale * t * volume
+                pz = base_z + arch + drop * (t ** 1.4)
+                spline.points[k].co = (px, py, pz, 1.0)
+                spline.points[k].radius = max(0.08, (1.0 - t) ** 0.85)
+
+            lock_obj = bpy.data.objects.new(f"{character_name}_Hair_Lock_{i}", curve_data)
+            bpy.context.scene.collection.objects.link(lock_obj)
+            _assign_material(lock_obj, hair_mat)
 
     elif hair_style == "bald":
         # Bald - no hair needed
         pass
 
-    return {"success": True, "data": {"hair_style": hair_style}}
+    return {"success": True, "data": {"hair_style": hair_style, "hair_object": f"{character_name}_Hair"}}
 
 
 def handle_accessory_add(params: dict[str, Any]) -> dict[str, Any]:

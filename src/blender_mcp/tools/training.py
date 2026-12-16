@@ -362,16 +362,43 @@ def register_training_tools(mcp: FastMCP, server: "BlenderMCPServer") -> None:
         tool_params = cmd.get("params", {})
 
         # Execute actual command via MCP server
-        # Parse tool name into category and action
-        parts = tool_name.replace("blender_", "").split("_", 1)
-        if len(parts) == 2:
-            category, action = parts
-        else:
+        # Parse tool name into category and action (match longest known multi-word category first)
+        stripped = tool_name[len("blender_") :] if tool_name.startswith("blender_") else tool_name
+        multi_word_categories = (
+            "mesh_edit_advanced",
+            "procedural_materials",
+            "character_template",
+            "animation_preset",
+            "sport_character",
+            "scene_advanced",
+            "style_presets",
+            "ai_generation",
+            "texture_paint",
+            "cloud_render",
+            "nl_modeling",
+            "ai_assist",
+            "auto_rig",
+            "vr_ar",
+        )
+        category = ""
+        action = "execute"
+        for cat in multi_word_categories:
+            if stripped.startswith(cat + "_"):
+                category = cat
+                action = stripped[len(cat) + 1 :]
+                break
+        if not category:
+            parts = stripped.split("_", 1)
             category = parts[0]
-            action = "execute"
+            action = parts[1] if len(parts) == 2 else "execute"
 
         try:
             result = await server.execute_command(category, action, tool_params)
+            if isinstance(result, dict) and not result.get("success", True):
+                err_msg = result.get("error", {})
+                if isinstance(err_msg, dict):
+                    err_msg = err_msg.get("message", str(err_msg))
+                return f"Command execution failed: {err_msg}\nTool: {tool_name}\nResult: {result}"
             return f"Command executed successfully\nTool: {tool_name}\nResult: {result}"
         except Exception as e:
             return f"Command execution failed: {str(e)}\nTool: {tool_name}\nParams: {tool_params}\n\nYou can manually execute this command for practice."

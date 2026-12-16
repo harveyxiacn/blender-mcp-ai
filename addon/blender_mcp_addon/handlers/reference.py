@@ -442,7 +442,8 @@ def _create_reference_object(
     offset_z: float,
     hide_select: bool,
 ) -> dict[str, Any]:
-    if not os.path.exists(image_path):
+    image_path = os.path.expanduser(str(image_path)) if image_path else ""
+    if not image_path or not os.path.isfile(image_path):
         return {
             "success": False,
             "error": {"code": "FILE_NOT_FOUND", "message": f"File not found: {image_path}"},
@@ -460,9 +461,12 @@ def _create_reference_object(
     image_name = Path(image_path).name
     object_name = name or f"Ref_{view}_{Path(image_name).stem}"
 
-    bpy.ops.object.empty_add(type="IMAGE", location=location)
-    ref_obj = bpy.context.active_object
-    ref_obj.name = object_name
+    # Data-API creation: does not depend on bpy.ops context / active object
+    # (which is unreliable when invoked from the addon's timer thread).
+    ref_obj = bpy.data.objects.new(object_name, None)
+    ref_obj.empty_display_type = "IMAGE"
+    ref_obj.location = location
+    bpy.context.scene.collection.objects.link(ref_obj)
     ref_obj.data = image
     ref_obj.empty_display_size = scale
     ref_obj.empty_image_depth = "BACK"
@@ -480,6 +484,7 @@ def _create_reference_object(
             "collection_name": collection_name,
             "view": view,
             "opacity": opacity,
+            "image_size": [image.size[0], image.size[1]],
         },
     }
 
@@ -554,7 +559,7 @@ def handle_load_sheet(params: dict[str, Any]) -> dict[str, Any]:
     """Load a multi-view reference board for one subject."""
     _ensure_object_mode()
 
-    subject_name = params.get("subject_name", "Subject")
+    subject_name = params.get("subject_name") or "Subject"
     collection_name = params.get("collection_name") or f"References_{subject_name}"
     opacity = params.get("opacity", 0.5)
     scale = params.get("scale", 1.0)
@@ -568,6 +573,7 @@ def handle_load_sheet(params: dict[str, Any]) -> dict[str, Any]:
     ]
 
     loaded_objects: list[str] = []
+    loaded_views: dict[str, str] = {}
     missing_required = True
 
     for key, view, name in views:
@@ -590,6 +596,7 @@ def handle_load_sheet(params: dict[str, Any]) -> dict[str, Any]:
         if not result.get("success"):
             return result
         loaded_objects.append(result["data"]["object_name"])
+        loaded_views[view] = result["data"]["object_name"]
 
     detail_images = params.get("detail_images") or []
     for index, image_path in enumerate(detail_images):
@@ -624,6 +631,7 @@ def handle_load_sheet(params: dict[str, Any]) -> dict[str, Any]:
             "subject_name": subject_name,
             "collection_name": collection_name,
             "loaded_objects": loaded_objects,
+            "loaded_views": loaded_views,
         },
     }
 

@@ -65,6 +65,8 @@ HANDLER_MODULES = {
     "describe": "describe",
     "checkpoint": "checkpoint",
     "quick": "quick",
+    "nl_modeling": "nl_modeling",
+    "organic": "organic",
 }
 
 # Lazy loading cache

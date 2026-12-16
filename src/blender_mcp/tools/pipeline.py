@@ -212,13 +212,20 @@ def register_pipeline_tools(mcp: FastMCP, server: "BlenderMCPServer") -> None:
             required=True,
         )
         if not ok:
-            return {"success": False, "steps": steps}
+            return {
+                "success": False,
+                "error": {
+                    "code": "PIPELINE_STEP_FAILED",
+                    "message": steps[-1].get("error") or "Character template creation failed",
+                },
+                "steps": steps,
+            }
 
         data = create_result.get("data", {})
-        parts = data.get("parts", [])
+        parts = list(data.get("parts", []))
 
         if params.with_hair:
-            await _run_step(
+            hair_ok, hair_res = await _run_step(
                 server,
                 steps,
                 "create_hair",
@@ -228,11 +235,16 @@ def register_pipeline_tools(mcp: FastMCP, server: "BlenderMCPServer") -> None:
                     "character_name": params.name,
                     "hair_style": params.hair_style,
                 },
-                required=False,
+                required=True,
             )
+            if hair_ok:
+                hair_data = hair_res.get("data", {})
+                if hair_data.get("hair_object"):
+                    parts.append(hair_data["hair_object"])
+                parts.extend(hair_data.get("parts", []))
 
         if params.with_clothing:
-            await _run_step(
+            cloth_ok, cloth_res = await _run_step(
                 server,
                 steps,
                 "add_clothing",
@@ -242,11 +254,16 @@ def register_pipeline_tools(mcp: FastMCP, server: "BlenderMCPServer") -> None:
                     "character_name": params.name,
                     "clothing_type": params.clothing_type,
                 },
-                required=False,
+                required=True,
             )
+            if cloth_ok:
+                cloth_data = cloth_res.get("data", {})
+                if cloth_data.get("clothing_object"):
+                    parts.append(cloth_data["clothing_object"])
+                parts.extend(cloth_data.get("parts", []))
 
         if params.with_accessory:
-            await _run_step(
+            acc_ok, acc_res = await _run_step(
                 server,
                 steps,
                 "add_accessory",
@@ -256,8 +273,12 @@ def register_pipeline_tools(mcp: FastMCP, server: "BlenderMCPServer") -> None:
                     "character_name": params.name,
                     "accessory_type": params.accessory_type,
                 },
-                required=False,
+                required=True,
             )
+            if acc_ok:
+                acc_data = acc_res.get("data", {})
+                if acc_data.get("accessory_object"):
+                    parts.append(acc_data["accessory_object"])
 
         if params.auto_rig:
             await _run_step(
@@ -271,7 +292,7 @@ def register_pipeline_tools(mcp: FastMCP, server: "BlenderMCPServer") -> None:
                     "rig_type": params.rig_type,
                     "auto_weight": True,
                 },
-                required=False,
+                required=True,
             )
 
         await _run_step(
@@ -283,18 +304,36 @@ def register_pipeline_tools(mcp: FastMCP, server: "BlenderMCPServer") -> None:
             {
                 "style": params.style.value,
                 "apply_to_scene": False,
-                "apply_to_objects": parts,
+                "apply_to_objects": list(dict.fromkeys(parts)),
             },
             required=False,
         )
+
+        failed_required = [s for s in steps if s.get("required") and not s.get("ok")]
+        if failed_required:
+            return {
+                "success": False,
+                "error": {
+                    "code": "PIPELINE_REQUIRED_STEP_FAILED",
+                    "message": "; ".join(
+                        f"{s['step']}: {s.get('error') or 'failed'}" for s in failed_required
+                    ),
+                },
+                "character_name": params.name,
+                "template": params.template.value,
+                "style": params.style.value,
+                "parts_created": len(parts),
+                "parts": list(dict.fromkeys(parts)),
+                "steps": steps,
+            }
 
         return {
             "success": True,
             "character_name": params.name,
             "template": params.template.value,
             "style": params.style.value,
-            "parts_created": len(parts),
-            "parts": parts,
+            "parts_created": len(set(parts)),
+            "parts": list(dict.fromkeys(parts)),
             "steps": steps,
         }
 

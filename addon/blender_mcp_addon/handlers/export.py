@@ -67,7 +67,9 @@ def handle_fbx(params: dict[str, Any]) -> dict[str, Any]:
         "axis_forward": axis_forward,
         "axis_up": axis_up,
         "mesh_smooth_type": mesh_smooth_type,
-        "use_mesh_modifiers": params.get("use_mesh_modifiers", True),
+        "use_mesh_modifiers": params.get(
+            "use_mesh_modifiers", params.get("apply_modifiers", True)
+        ),
         "use_armature_deform_only": params.get("use_armature_deform_only", False),
         "add_leaf_bones": params.get("add_leaf_bones", False),
         "primary_bone_axis": params.get("primary_bone_axis", "Y"),

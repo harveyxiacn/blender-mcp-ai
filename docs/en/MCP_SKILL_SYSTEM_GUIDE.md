@@ -2,7 +2,7 @@
 
 > **Applicable to**: Any MCP Server with 30+ tools  
 > **Core benefit**: Reduce tool schema overhead by 60-80% at startup, saving AI Context Window  
-> **Verified**: Tested in Blender MCP (`focused` profile 108 tools → `skill` profile 32 startup tools + on-demand loading)
+> **Verified**: Tested in Blender MCP (`focused` profile 132 tools → `skill` profile 46 startup tools + on-demand loading)
 
 ---
 
@@ -21,8 +21,8 @@ Every tool registered by an MCP Server is sent to the AI client as a JSON Schema
 **Skill system solution**: Register only core tools + a few meta-tools at startup. AI loads/unloads tool groups on demand.
 
 ```
-Traditional: Startup → Register all 108 focused-profile tools → AI faces 108 choices
-Skill mode:  Startup → Register 32 startup tools → AI loads on demand → Unloads when done
+Traditional: Startup → Register all 132 focused-profile tools → AI faces 132 choices
+Skill mode:  Startup → Register 46 startup tools → AI loads on demand → Unloads when done
 ```
 
 ---
@@ -241,7 +241,7 @@ SKILL_MODULES = CORE_MODULES + ["skills"]
 
 def get_enabled_modules():
     if TOOL_PROFILE == "skill":
-        return SKILL_MODULES       # ~32 tools
+        return SKILL_MODULES       # ~46 tools
     elif TOOL_PROFILE == "full":
         return ALL_MODULES          # ~300 tools
 ```

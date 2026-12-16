@@ -52,7 +52,14 @@ SERVER_TO_ADDON_ALIASES: dict[str, str] = {
 #   uv.analyze and object.get_info. Same pattern — server-side aggregation only.
 # - skills: meta-tools (list/activate/deactivate) managed entirely by SkillManager
 #   on the server; the addon has no concept of skill state.
-KNOWN_SERVER_ONLY: set[str] = {"pipeline", "quality_audit", "skills"}
+# - prompt_master: prompt generation and enhancement are pure server-side string
+#   composition; the one tool that touches Blender delegates to nl_modeling.build.
+KNOWN_SERVER_ONLY: set[str] = {
+    "pipeline",
+    "quality_audit",
+    "skills",
+    "prompt_master",
+}
 
 # ---------------------------------------------------------------------------
 # Helpers

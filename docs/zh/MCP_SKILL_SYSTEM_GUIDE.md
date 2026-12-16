@@ -2,7 +2,7 @@
 
 > **适用场景**: 任何拥有大量工具（>30个）的 MCP Server  
 > **核心收益**: 启动时减少 60-80% 的工具 schema 开销，节省 AI Context Window  
-> **验证状态**: 已在 Blender MCP 项目中实测通过（`focused` Profile 108 工具 → `skill` Profile 32 启动工具 + 按需加载）
+> **验证状态**: 已在 Blender MCP 项目中实测通过（`focused` Profile 132 工具 → `skill` Profile 46 启动工具 + 按需加载）
 
 ---
 
@@ -21,8 +21,8 @@ MCP Server 注册的每个工具（Tool）都会以 JSON Schema 形式发送给 
 **Skill 系统解决方案**: 启动时只注册核心工具 + 几个元工具（meta-tools），AI 根据任务按需加载/卸载工具组。
 
 ```
-传统模式:  启动 → 注册全部 108 个 focused 工具 → AI 面对 108 个选择
-Skill 模式: 启动 → 注册 32 个启动工具 → AI 按需加载 → 用完卸载
+传统模式:  启动 → 注册全部 132 个 focused 工具 → AI 面对 132 个选择
+Skill 模式: 启动 → 注册 46 个启动工具 → AI 按需加载 → 用完卸载
 ```
 
 ---
@@ -280,9 +280,9 @@ SKILL_MODULES = CORE_MODULES + ["skills"]
 
 def get_enabled_modules():
     if TOOL_PROFILE == "skill":
-        return SKILL_MODULES       # ~32 个工具
+        return SKILL_MODULES       # ~46 个工具
     elif TOOL_PROFILE == "full":
-        return ALL_MODULES          # ~300 个工具
+        return ALL_MODULES          # ~385 个工具
 ```
 
 ### 步骤 6：Server 集成

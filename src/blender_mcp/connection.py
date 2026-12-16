@@ -305,6 +305,16 @@ class BlenderConnection:
         """
         self._total_commands += 1
 
+        # Per-command timeout override (seconds). The addon enforces the same
+        # value; allow a small grace so its TIMEOUT response arrives first.
+        wait_timeout = self.timeout
+        raw_timeout = params.get("timeout") if isinstance(params, dict) else None
+        if raw_timeout is not None:
+            try:
+                wait_timeout = max(1.0, min(float(raw_timeout), 3600.0)) + 5.0
+            except (TypeError, ValueError):
+                wait_timeout = self.timeout
+
         for attempt in range(2):
             if not self.connected:
                 await self.connect()
@@ -330,7 +340,7 @@ class BlenderConnection:
 
                 logger.debug(f"Sending command: {category}.{action}")
 
-                response = await asyncio.wait_for(future, timeout=self.timeout)
+                response = await asyncio.wait_for(future, timeout=wait_timeout)
                 self._last_activity = time.monotonic()
 
                 return response

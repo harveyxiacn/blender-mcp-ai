@@ -190,3 +190,143 @@ def handle_render_preview(params: dict[str, Any]) -> dict[str, Any]:
             "success": False,
             "error": {"code": "RENDER_PREVIEW_ERROR", "message": str(e)},
         }
+
+
+_MULTIVIEW_ANGLES = {
+    # name: (azimuth_deg around Z (0 = looking from -Y toward +Y), elevation_deg)
+    "front": (0.0, 0.0),
+    "side": (90.0, 0.0),
+    "back": (180.0, 0.0),
+    "iso45": (45.0, 30.0),
+}
+
+
+def _scene_bounds(scene):
+    """Return (center, radius) of all visible mesh/curve objects in the scene."""
+    from mathutils import Vector
+
+    pts = []
+    for obj in scene.objects:
+        if obj.type not in {"MESH", "CURVE", "SURF", "META", "FONT"}:
+            continue
+        if obj.hide_get() or obj.hide_render:
+            continue
+        for corner in obj.bound_box:
+            pts.append(obj.matrix_world @ Vector(corner))
+    if not pts:
+        return Vector((0.0, 0.0, 0.0)), 2.0
+    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+    hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    center = (lo + hi) / 2.0
+    radius = max((hi - lo).length / 2.0, 0.1)
+    return center, radius
+
+
+def handle_multiview(params: dict[str, Any]) -> dict[str, Any]:
+    """Render the scene from front / side / back / 45-degree views for visual self-checks.
+
+    Uses a temporary camera and the fast Workbench engine; the scene camera,
+    engine, resolution and file path are restored afterwards.
+    """
+    import math
+
+    from mathutils import Vector
+
+    width = int(params.get("width") or 512)
+    height = int(params.get("height") or 512)
+    views = params.get("views") or list(_MULTIVIEW_ANGLES)
+    output_dir = params.get("output_dir") or os.path.join(
+        tempfile.gettempdir(), "blender_multiview_" + time.strftime("%Y%m%d_%H%M%S")
+    )
+    unknown = [v for v in views if v not in _MULTIVIEW_ANGLES]
+    if unknown:
+        return {
+            "success": False,
+            "error": {
+                "code": "INVALID_VIEW",
+                "message": f"Unknown views: {unknown}. Valid: {list(_MULTIVIEW_ANGLES)}",
+            },
+        }
+
+    scene = bpy.context.scene
+    render = scene.render
+    saved = {
+        "camera": scene.camera,
+        "engine": render.engine,
+        "res_x": render.resolution_x,
+        "res_y": render.resolution_y,
+        "pct": render.resolution_percentage,
+        "path": render.filepath,
+        "fmt": render.image_settings.file_format,
+    }
+    cam_data = cam_obj = None
+    files: list[dict[str, Any]] = []
+    try:
+        os.makedirs(output_dir, exist_ok=True)
+        center, radius = _scene_bounds(scene)
+
+        cam_data = bpy.data.cameras.new("_mcp_multiview_cam")
+        cam_obj = bpy.data.objects.new("_mcp_multiview_cam", cam_data)
+        scene.collection.objects.link(cam_obj)
+        cam_data.lens = 50.0
+        aspect = max(width, height)
+        # distance so the bounding sphere fits the (narrower) field of view
+        fov = 2.0 * math.atan((cam_data.sensor_width / 2.0) / cam_data.lens)
+        distance = radius / math.sin(fov / 2.0) * 1.15
+        _ = aspect
+
+        scene.camera = cam_obj
+        render.resolution_x = width
+        render.resolution_y = height
+        render.resolution_percentage = 100
+        render.image_settings.file_format = "PNG"
+        try:
+            render.engine = "BLENDER_WORKBENCH"
+        except Exception:
+            pass
+
+        for name in views:
+            az, el = _MULTIVIEW_ANGLES[name]
+            a, e = math.radians(az), math.radians(el)
+            offset = Vector(
+                (
+                    math.sin(a) * math.cos(e) * distance,
+                    -math.cos(a) * math.cos(e) * distance,
+                    math.sin(e) * distance,
+                )
+            )
+            cam_obj.location = center + offset
+            direction = center - cam_obj.location
+            cam_obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+            path = os.path.join(output_dir, f"{name}.png")
+            render.filepath = path
+            bpy.ops.render.render(write_still=True)
+            files.append(
+                {"view": name, "path": path, "exists": os.path.exists(path)}
+            )
+    except Exception as e:
+        return {"success": False, "error": {"code": "MULTIVIEW_ERROR", "message": str(e)}}
+    finally:
+        scene.camera = saved["camera"]
+        render.engine = saved["engine"]
+        render.resolution_x = saved["res_x"]
+        render.resolution_y = saved["res_y"]
+        render.resolution_percentage = saved["pct"]
+        render.filepath = saved["path"]
+        render.image_settings.file_format = saved["fmt"]
+        if cam_obj is not None:
+            bpy.data.objects.remove(cam_obj, do_unlink=True)
+        if cam_data is not None:
+            bpy.data.cameras.remove(cam_data)
+
+    ok = bool(files) and all(f["exists"] for f in files)
+    if not ok:
+        return {
+            "success": False,
+            "error": {"code": "MULTIVIEW_ERROR", "message": "Some views were not written"},
+            "data": {"files": files},
+        }
+    return {
+        "success": True,
+        "data": {"output_dir": output_dir, "width": width, "height": height, "files": files},
+    }

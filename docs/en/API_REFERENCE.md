@@ -4,7 +4,7 @@
 
 This document describes all tools provided by Blender MCP. Tools are exposed via the MCP protocol and can be used from any MCP-compatible IDE.
 
-This reference covers all stable tool families as of v0.3.0 (56 modules, 380 tools). Smart Tools v2 (`snapshot`, `describe`, `checkpoint`, `quick`) are fully documented below. Experimental modules (`pipeline`, `quality_audit`) are documented at the end.
+This reference covers all stable tool families (58 modules, 388 tools). Smart Tools v2 (`snapshot`, `describe`, `checkpoint`, `quick`) and the natural-language tools (`nl_modeling`, `prompt_master`) are fully documented below. Experimental modules (`pipeline`, `quality_audit`) are documented at the end.
 
 ## Tool Naming Convention
 
@@ -166,6 +166,47 @@ One-call workflow tools that chain multiple operations.
 | `blender_quick_product_shot` | 3-point lighting + camera + backdrop in one call | `target_object`, `style` (studio/dramatic/soft/outdoor), `background_color`, `render_width`, `render_height` |
 | `blender_quick_turntable` | 360° rotation animation | `target_object`, `frames` (24–1000, default 120), `axis` (X/Y/Z) |
 | `blender_quick_scene_setup` | Full scene setup with style preset | `style` (studio/outdoor/dramatic/minimal), `clear_scene` |
+
+### 9. Natural-Language Modeling Tools
+
+Parse English or 中文 descriptions into a deterministic build plan and execute
+it. The parser runs server-side (no Blender connection, no external LLM); the
+addon turns the plan into bmesh primitives, materials and an optional scene.
+
+| Tool | Description | Key Parameters |
+|------|-------------|----------------|
+| `blender_nl_build` | Parse and build in one call | `description` (required), `collection` (default `NL_Build`), `style`, `auto_scene`, `create_scene`, `clear_defaults`, `seed` |
+| `blender_nl_plan` | Parse into a plan without modifying the scene | `description` (required), `style`, `auto_scene`, `seed` |
+| `blender_nl_build_plan` | Execute an edited plan | `plan` (required), `collection`, `create_scene`, `clear_defaults` |
+| `blender_nl_library` | List supported assets, styles, colors, materials, layouts and relations | — |
+
+```text
+blender_nl_build(description="three low-poly pine trees and a red car on a grass ground", auto_scene=True)
+blender_nl_plan(description="一张木桌，上面有一个杯子和一本书")
+```
+
+Supported styles: `PIXEL`, `LOW_POLY`, `TOON`, `STYLIZED`, `HAND_PAINTED`,
+`SEMI_REALISTIC`, `PBR_REALISTIC`, `AAA`. Layouts: `row`, `circle`, `grid`,
+`scatter`, `stack`. Relations: `on_top`, `next_to`, `behind`, `front`. See
+[NL_MODELING.md](NL_MODELING.md) for the full grammar and plan schema.
+
+### 10. Prompt Master Tools
+
+Generate and enhance art-direction prompts, then turn them into a Blender
+modeling brief.
+
+| Tool | Description | Key Parameters |
+|------|-------------|----------------|
+| `blender_prompt_generate` | Generate an optimized prompt, negative prompt and variants | `subject` (required), `target` (image/texture/3d_model/render/animation/blender_brief), `style`, `details`, `material`, `lighting`, `composition`, `background`, `palette`, `negative`, `variations` (1–8), `seed` |
+| `blender_prompt_enhance` | Improve an existing rough prompt | `prompt` (required), `target`, `style`, `lighting`, `composition`, `details`, `negative` |
+| `blender_prompt_library` | List every target, style, lighting, composition, material, background and palette key | — |
+| `blender_prompt_to_modeling_brief` | Produce a modeling brief plus an NL build plan (optionally build it) | `subject` (required), `style` (default `low_poly`), `details`, `material`, `auto_build`, `collection` |
+
+```text
+blender_prompt_generate(subject="a weathered treasure chest", target="3d_model", style="low_poly", material="wood", variations=3)
+blender_prompt_to_modeling_brief(subject="a cozy cottage", style="low_poly", auto_build=True)
+```
+
 
 ---
 

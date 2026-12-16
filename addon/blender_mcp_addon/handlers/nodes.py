@@ -9,6 +9,8 @@ from typing import Any
 
 import bpy
 
+from .compat import get_compositor_node_tree
+
 # Shader preset configuration
 SHADER_PRESETS = {
     "pbr_basic": {
@@ -76,8 +78,7 @@ def _get_node_tree(target: str):
 
     # Check if it is the compositor
     if target == "compositor":
-        bpy.context.scene.use_nodes = True
-        return bpy.context.scene.node_tree, "COMPOSITOR"
+        return get_compositor_node_tree(bpy.context.scene, create=True), "COMPOSITOR"
 
     # Check if it is an object (geometry nodes)
     if target in bpy.data.objects:

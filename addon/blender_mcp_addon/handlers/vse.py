@@ -9,6 +9,8 @@ from typing import Any
 
 import bpy
 
+from .compat import get_vse_strips
+
 
 def _ensure_vse():
     """Ensure the sequence editor exists"""
@@ -29,7 +31,7 @@ def handle_add_strip(params: dict[str, Any]) -> dict[str, Any]:
     scene_name = params.get("scene_name", "")
 
     seq_editor = _ensure_vse()
-    strips = seq_editor.sequences
+    strips = get_vse_strips(seq_editor)
 
     try:
         if strip_type == "MOVIE" and filepath:
@@ -112,7 +114,7 @@ def handle_cut(params: dict[str, Any]) -> dict[str, Any]:
     seq_editor = _ensure_vse()
 
     # Find the strip at the given frame in the given channel
-    for strip in seq_editor.sequences:
+    for strip in get_vse_strips(seq_editor):
         if strip.channel == channel and strip.frame_start <= frame <= strip.frame_final_end:
             # Select the strip
             strip.select = True
@@ -141,7 +143,7 @@ def handle_transform(params: dict[str, Any]) -> dict[str, Any]:
     opacity = params.get("opacity")
 
     seq_editor = _ensure_vse()
-    strip = seq_editor.sequences.get(strip_name)
+    strip = get_vse_strips(seq_editor).get(strip_name)
 
     if not strip:
         return {
@@ -180,7 +182,7 @@ def handle_add_effect(params: dict[str, Any]) -> dict[str, Any]:
     seq2_name = params.get("seq2_name", "")
 
     seq_editor = _ensure_vse()
-    strips = seq_editor.sequences
+    strips = get_vse_strips(seq_editor)
 
     try:
         if seq1_name and seq2_name:
@@ -230,11 +232,8 @@ def handle_add_text(params: dict[str, Any]) -> dict[str, Any]:
     seq_editor = _ensure_vse()
 
     try:
-        # Blender 5.0+ uses sequences_all or a different API
-        # Try multiple approaches
-        sequences = getattr(seq_editor, "sequences", None)
-        if sequences is None:
-            sequences = getattr(seq_editor, "sequences_all", None)
+        # Blender 5.x: ``strips``; older: ``sequences``
+        sequences = get_vse_strips(seq_editor)
 
         if sequences is not None:
             strip = sequences.new_effect(

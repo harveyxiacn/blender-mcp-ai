@@ -13,10 +13,10 @@ Or manually set the ENABLED_MODULES list.
 # Options: "skill", "minimal", "focused", "standard", "extended", "full", "custom"
 #
 # Recommended profiles:
-# - "skill": ~31 tools + on-demand loading - AI-driven dynamic tool management (recommended)
-# - "focused": ~89 tools - covers most automation needs
-# - "standard": ~153 tools - includes character and scene features
-# - "full": ~326 tools - all features
+# - "skill": ~46 tools + on-demand loading - AI-driven dynamic tool management (recommended)
+# - "focused": ~132 tools - covers most automation needs
+# - "standard": ~194 tools - includes character and scene features
+# - "full": ~385 tools - all features
 TOOL_PROFILE = "skill"
 
 # ============================================================
@@ -31,6 +31,8 @@ CORE_MODULES = [
     "export",  # Export tools (4 tools)
     "describe",  # Scene describe & hierarchy (3 tools) - AI scene understanding
     "snapshot",  # Viewport snapshot & render preview (2 tools) - visual feedback
+    "nl_modeling",  # Natural-language modeling (4 tools) - parse/build from text
+    "prompt_master",  # Prompt generation (4 tools) - image/texture/3D prompts
 ]
 
 # Smart workflow tools - checkpoint safety and compound actions
@@ -42,6 +44,7 @@ SMART_MODULES = [
 # Modeling tools - create and edit 3D models
 MODELING_MODULES = [
     "modeling",  # Modeling tools (20 tools)
+    "organic",  # Organic modeling primitives (7 tools) - loft/lathe/sweep/skin_body/hair_clumps/fitted_garment/finish_pass
     "material",  # Material system (15 tools)
     "curves",  # Curve tools (8 tools)
     "uv_mapping",  # UV mapping (10 tools)
@@ -144,25 +147,29 @@ TRAINING_MODULES = [
 # Preset Configurations
 # ============================================================
 
-# Skill profile (~31 tools) - core + skill management meta-tools (recommended)
+# Skill profile (~46 tools) - core + skill management meta-tools (recommended)
 # AI loads tool groups on demand via list_skills/activate_skill/deactivate_skill
 # Only core tools at startup; modeling/materials/animation etc. loaded as needed
 SKILL_MODULES = CORE_MODULES + ["skills"]
 
-# Minimal profile (~28 tools) - core functionality only
+# Minimal profile (~43 tools) - core functionality only
 MINIMAL_MODULES = CORE_MODULES
 
-# Focused profile (~89 tools) - full automation capability with streamlined tool count (recommended)
+# Focused profile (~132 tools) - full automation capability with streamlined tool count (recommended)
 # Core concept: utility.execute_python can execute arbitrary Python code,
 # so only the most commonly used convenience tools are needed; complex features via execute_python
 FOCUSED_MODULES = [
-    # Core features (28 tools)
+    # Core features (38 tools)
     "scene",  # Scene management - required
     "object",  # Object operations - required
     "utility",  # Utility tools (includes execute_python) - most important!
     "export",  # Export tools - required
-    # Modeling basics (38 tools)
+    "nl_modeling",  # Natural-language modeling - parse/build from text
+    "prompt_master",  # Prompt master - image/texture/3D/render prompts
+    "snapshot",  # Viewport snapshot, render preview & multiview visual feedback
+    # Modeling basics (45 tools)
     "modeling",  # Modeling tools - create geometry
+    "organic",  # Organic modeling primitives - loft/lathe/sweep/skin_body/hair_clumps/fitted_garment/finish_pass
     "material",  # Material system - create materials
     # Style coverage (pixel to AAA) - 10 tools
     "mesh_edit_advanced",  # Advanced mesh: inset/bridge/spin/edge_mark/select_trait/vertex_group/vertex_color
@@ -181,7 +188,7 @@ FOCUSED_MODULES = [
     "checkpoint",  # Checkpoint save/restore - undo safety net
     "quick",  # Quick compound tools - product shot, turntable, scene setup
 ]
-# Total: ~89 tools
+# Total: ~132 tools
 #
 # Style coverage tools explained:
 # - mesh_edit_advanced: inset_faces, bridge, spin, edge_mark, select_by_trait, vertex_group, vertex_color
@@ -318,6 +325,9 @@ MODULE_REGISTRY = {
     "describe": "register_describe_tools",
     "checkpoint": "register_checkpoint_tools",
     "quick": "register_quick_tools",
+    "nl_modeling": "register_nl_modeling_tools",
+    "prompt_master": "register_prompt_master_tools",
+    "organic": "register_organic_tools",
 }
 
 # The skills module does not use the standard mapping in MODULE_REGISTRY

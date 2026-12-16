@@ -11,7 +11,7 @@ from typing import Any
 import bmesh
 import bpy
 
-from .compat import ensure_object_mode
+from .compat import ensure_object_mode, get_edge_crease_layer
 
 
 def handle_edit(params: dict[str, Any]) -> dict[str, Any]:
@@ -45,11 +45,35 @@ def handle_edit(params: dict[str, Any]) -> dict[str, Any]:
             )
 
         elif operation == "BRIDGE_EDGE_LOOPS":
+            _bm = bmesh.from_edit_mesh(obj.data)
+            before = (len(_bm.verts), len(_bm.edges), len(_bm.faces))
             bpy.ops.mesh.bridge_edge_loops(
                 number_cuts=op_params.get("segments", 1),
-                twist=op_params.get("twist", 0),
+                twist_offset=op_params.get("twist", op_params.get("twist_offset", 0)),
                 profile_shape_factor=op_params.get("blend", 1.0),
             )
+            _bm = bmesh.from_edit_mesh(obj.data)
+            after = (len(_bm.verts), len(_bm.edges), len(_bm.faces))
+            stats = {
+                "verts_before": before[0],
+                "verts_after": after[0],
+                "edges_before": before[1],
+                "edges_after": after[1],
+                "faces_before": before[2],
+                "faces_after": after[2],
+            }
+            if after[2] <= before[2] and after[1] <= before[1]:
+                ensure_object_mode()
+                return {
+                    "success": False,
+                    "error": {
+                        "code": "OPERATION_NO_EFFECT",
+                        "message": "Bridge produced no new geometry; select two edge loops first",
+                    },
+                    "data": stats,
+                }
+            ensure_object_mode()
+            return {"success": True, "data": stats}
 
         elif operation == "SPIN":
             angle = op_params.get("angle", math.pi * 2)
@@ -171,7 +195,7 @@ def handle_edge_mark(params: dict[str, Any]) -> dict[str, Any]:
 
     try:
         if mark_type == "CREASE":
-            crease_layer = bm.edges.layers.crease.verify()
+            crease_layer = get_edge_crease_layer(bm)
             for e in selected_edges:
                 e[crease_layer] = actual_value
 

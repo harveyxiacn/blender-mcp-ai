@@ -261,8 +261,8 @@ def handle_analyze(params: dict[str, Any]) -> dict[str, Any]:
     uv_layer_bm = bm.loops.layers.uv.verify()
 
     # Calculate metrics
-    total_stretch = 0
-    max_stretch = 0
+    total_stretch = 0.0
+    max_stretch = 0.0
     face_count = len(bm.faces)
 
     # UV space statistics
@@ -272,7 +272,10 @@ def handle_analyze(params: dict[str, Any]) -> dict[str, Any]:
     # Pixel density calculation
     densities = []
 
-    overlapping_count = 0
+    # Collect per-face UV polygons and triangulated 2D AABBs for overlap + island detection
+    face_uv_tris: list[tuple[int, tuple[float, float, float, float], list[tuple[tuple[float, float], tuple[float, float], tuple[float, float]]]]] = []
+    uv_vert_to_faces: dict[tuple[int, int], list[int]] = {}
+    face_adj_verts: dict[int, set[int]] = {}
 
     for face in bm.faces:
         if len(face.loops) < 3:
@@ -280,24 +283,41 @@ def handle_analyze(params: dict[str, Any]) -> dict[str, Any]:
 
         # Get UV coordinates
         uvs = [loop[uv_layer_bm].uv for loop in face.loops]
+        uv_pts = [(float(uv.x), float(uv.y)) for uv in uvs]
 
-        for uv in uvs:
-            min_u = min(min_u, uv.x)
-            max_u = max(max_u, uv.x)
-            min_v = min(min_v, uv.y)
-            max_v = max(max_v, uv.y)
+        f_min_u = min(p[0] for p in uv_pts)
+        f_max_u = max(p[0] for p in uv_pts)
+        f_min_v = min(p[1] for p in uv_pts)
+        f_max_v = max(p[1] for p in uv_pts)
+
+        min_u = min(min_u, f_min_u)
+        max_u = max(max_u, f_max_u)
+        min_v = min(min_v, f_min_v)
+        max_v = max(max_v, f_max_v)
+
+        # Track quantized UV coordinates for island BFS
+        for p in uv_pts:
+            key = (round(p[0] * 10000), round(p[1] * 10000))
+            uv_vert_to_faces.setdefault(key, []).append(face.index)
+        face_adj_verts[face.index] = {v.index for v in face.verts}
+
+        # Fan-triangulate polygon in UV space
+        tris: list[tuple[tuple[float, float], tuple[float, float], tuple[float, float]]] = []
+        for idx in range(1, len(uv_pts) - 1):
+            tris.append((uv_pts[0], uv_pts[idx], uv_pts[idx + 1]))
+        face_uv_tris.append((face.index, (f_min_u, f_min_v, f_max_u, f_max_v), tris))
 
         # Calculate 3D area
         area_3d = face.calc_area()
 
         # Calculate UV area (using polygon area formula)
-        area_uv = 0
+        area_uv = 0.0
         n = len(uvs)
         for i in range(n):
             j = (i + 1) % n
             area_uv += uvs[i].x * uvs[j].y
             area_uv -= uvs[j].x * uvs[i].y
-        area_uv = abs(area_uv) / 2
+        area_uv = abs(area_uv) / 2.0
 
         # Calculate stretch
         if area_3d > 0 and area_uv > 0:
@@ -308,6 +328,108 @@ def handle_analyze(params: dict[str, Any]) -> dict[str, Any]:
             # Pixel density
             density = math.sqrt(area_uv) * texture_resolution / math.sqrt(area_3d)
             densities.append(density)
+
+    # Real UV island counting via BFS on shared UV vertices
+    face_uv_neighbors: dict[int, set[int]] = {f.index: set() for f in bm.faces if len(f.loops) >= 3}
+    for f_list in uv_vert_to_faces.values():
+        if len(f_list) > 1:
+            for i_idx in range(len(f_list)):
+                fi = f_list[i_idx]
+                for j_idx in range(i_idx + 1, len(f_list)):
+                    fj = f_list[j_idx]
+                    if fi != fj:
+                        face_uv_neighbors[fi].add(fj)
+                        face_uv_neighbors[fj].add(fi)
+
+    visited_islands: set[int] = set()
+    island_count = 0
+    for f_idx in face_uv_neighbors:
+        if f_idx in visited_islands:
+            continue
+        island_count += 1
+        stack = [f_idx]
+        visited_islands.add(f_idx)
+        while stack:
+            cur = stack.pop()
+            for nb in face_uv_neighbors[cur]:
+                if nb not in visited_islands:
+                    visited_islands.add(nb)
+                    stack.append(nb)
+
+    # Real 2D UV overlap detection (strict interior triangle overlap on non-adjacent faces)
+    def _point_in_tri_strict(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float], c: tuple[float, float]) -> bool:
+        eps = 1e-6
+        def _sign(p1: tuple[float, float], p2: tuple[float, float], p3: tuple[float, float]) -> float:
+            return (p1[0] - p3[0]) * (p2[1] - p3[1]) - (p2[0] - p3[0]) * (p1[1] - p3[1])
+        d1 = _sign(p, a, b)
+        d2 = _sign(p, b, c)
+        d3 = _sign(p, c, a)
+        return (d1 > eps and d2 > eps and d3 > eps) or (d1 < -eps and d2 < -eps and d3 < -eps)
+
+    def _segs_intersect_strict(
+        a1: tuple[float, float], a2: tuple[float, float],
+        b1: tuple[float, float], b2: tuple[float, float],
+    ) -> bool:
+        eps = 1e-6
+        def _cross(o: tuple[float, float], p: tuple[float, float], q: tuple[float, float]) -> float:
+            return (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0])
+        c1 = _cross(a1, a2, b1)
+        c2 = _cross(a1, a2, b2)
+        c3 = _cross(b1, b2, a1)
+        c4 = _cross(b1, b2, a2)
+        return ((c1 > eps and c2 < -eps) or (c1 < -eps and c2 > eps)) and (
+            (c3 > eps and c4 < -eps) or (c3 < -eps and c4 > eps)
+        )
+
+    def _tris_overlap(
+        t1: tuple[tuple[float, float], tuple[float, float], tuple[float, float]],
+        t2: tuple[tuple[float, float], tuple[float, float], tuple[float, float]],
+    ) -> bool:
+        # Check centroid of each inside the other (catches identical/nested UV faces too!)
+        c1 = ((t1[0][0] + t1[1][0] + t1[2][0]) / 3.0, (t1[0][1] + t1[1][1] + t1[2][1]) / 3.0)
+        c2 = ((t2[0][0] + t2[1][0] + t2[2][0]) / 3.0, (t2[0][1] + t2[1][1] + t2[2][1]) / 3.0)
+        if _point_in_tri_strict(c1, *t2) or _point_in_tri_strict(c2, *t1):
+            return True
+        for p in t1:
+            if _point_in_tri_strict(p, *t2):
+                return True
+        for p in t2:
+            if _point_in_tri_strict(p, *t1):
+                return True
+        for i in range(3):
+            a1, a2 = t1[i], t1[(i + 1) % 3]
+            for j in range(3):
+                b1, b2 = t2[j], t2[(j + 1) % 3]
+                if _segs_intersect_strict(a1, a2, b1, b2):
+                    return True
+        return False
+
+    overlapping_faces_set: set[int] = set()
+    # Cap pairwise check on huge meshes to keep analysis responsive
+    check_limit = min(len(face_uv_tris), 2000)
+    for i in range(check_limit):
+        fi, box_i, tris_i = face_uv_tris[i]
+        for j in range(i + 1, check_limit):
+            fj, box_j, tris_j = face_uv_tris[j]
+            # Fast AABB reject
+            if box_i[2] <= box_j[0] + 1e-6 or box_j[2] <= box_i[0] + 1e-6:
+                continue
+            if box_i[3] <= box_j[1] + 1e-6 or box_j[3] <= box_i[1] + 1e-6:
+                continue
+            # Check strict triangle overlap
+            hit = False
+            for t1 in tris_i:
+                for t2 in tris_j:
+                    if _tris_overlap(t1, t2):
+                        hit = True
+                        break
+                if hit:
+                    break
+            if hit:
+                overlapping_faces_set.add(fi)
+                overlapping_faces_set.add(fj)
+
+    overlapping_count = len(overlapping_faces_set)
 
     bm.free()
 
@@ -358,7 +480,7 @@ def handle_analyze(params: dict[str, Any]) -> dict[str, Any]:
         "success": True,
         "data": {
             "uv_layer_count": uv_layer_count,
-            "island_count": 1,  # Simplified, actual implementation needs island detection algorithm
+            "island_count": island_count,
             "space_usage": space_usage,
             "avg_stretch": avg_stretch,
             "max_stretch": max_stretch,

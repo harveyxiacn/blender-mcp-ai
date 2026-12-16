@@ -169,7 +169,7 @@ class MCPServer:
             if msg_type == "command":
                 category = request.get("category", "")
                 action = request.get("action", "")
-                params = request.get("params", {})
+                params = request.get("params") or {}
 
                 # Execute Blender operations in the main thread
                 result = self._execute_in_main_thread(category, action, params)
@@ -205,7 +205,9 @@ class MCPServer:
         """Execute a command in Blender's main thread"""
 
         done_event = threading.Event()
+        cancelled = threading.Event()
         result_container: dict[str, Any] = {"result": None}
+        params = params or {}
         raw_timeout = params.get("timeout", 30.0)
         try:
             timeout = float(raw_timeout)
@@ -214,6 +216,10 @@ class MCPServer:
         timeout = max(1.0, min(timeout, 3600.0))
 
         def execute() -> None:
+            # If the client already timed out, do not run the command late.
+            if cancelled.is_set():
+                done_event.set()
+                return
             try:
                 result_container["result"] = self.executor.execute(category, action, params)
             except Exception as e:
@@ -227,9 +233,14 @@ class MCPServer:
         bpy.app.timers.register(execute, first_interval=0)
 
         if not done_event.wait(timeout=timeout):
+            # Mark cancelled so a not-yet-started command never executes late.
+            cancelled.set()
             return {
                 "success": False,
-                "error": {"code": "TIMEOUT", "message": "Command execution timed out"},
+                "error": {
+                    "code": "TIMEOUT",
+                    "message": f"Command execution timed out after {timeout:g}s (cancelled if not yet started)",
+                },
             }
 
         return result_container["result"]

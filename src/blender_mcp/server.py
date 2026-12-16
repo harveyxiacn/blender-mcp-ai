@@ -31,6 +31,13 @@ from blender_mcp.tools_config import MODULE_REGISTRY, TOOL_PROFILE, get_enabled_
 logger = logging.getLogger(__name__)
 
 
+def strip_none_params(params: dict[str, Any] | None) -> dict[str, Any]:
+    """Return *params* without top-level keys whose value is ``None``."""
+    if not params:
+        return {}
+    return {k: v for k, v in params.items() if v is not None}
+
+
 class BlenderMCPServer:
     """Blender MCP Server
 
@@ -146,6 +153,10 @@ class BlenderMCPServer:
         Returns:
             Result dictionary
         """
+        # Drop top-level None values so ``model_dump()`` output never overrides
+        # handler-side defaults with an explicit null.
+        params = strip_none_params(params)
+
         try:
             # Ensure connection
             if not self.connection.connected:

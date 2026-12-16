@@ -4,8 +4,8 @@
 
 As of 2026-03-10, the repository contains:
 
-- 56 server-side tool modules in `src/blender_mcp/tools`
-- 380 total `@mcp.tool(...)` registrations in source
+- 58 server-side tool modules in `src/blender_mcp/tools`
+- 388 total `@mcp.tool(...)` registrations in source
 - 12 skill groups in `skill_manager.py`
 - 6 loading profiles in `tools_config.py`
 
@@ -60,14 +60,14 @@ The current profile counts come from a static scan of tool decorators:
 
 | Profile | Modules | Tools | Notes |
 |---------|---------|-------|-------|
-| `minimal` | 4 | 29 | Core operational surface |
-| `skill` | 5 | 32 | Core tools plus 3 skill meta-tools |
-| `focused` | 14 | 108 | Static curated workflow set |
-| `standard` | 23 | 165 | Broad day-to-day coverage |
-| `extended` | 27 | 194 | Adds physics and batch workflows |
-| `full` | 50 | 356 | All user-facing modules |
+| `minimal` | 8 | 43 | Core operational surface |
+| `skill` | 9 | 46 | Core tools plus 3 skill meta-tools |
+| `focused` | 19 | 132 | Static curated workflow set |
+| `standard` | 30 | 194 | Broad day-to-day coverage |
+| `extended` | 34 | 223 | Adds physics and batch workflows |
+| `full` | 57 | 385 | All user-facing modules |
 
-The codebase has 380 total tools if you count the 3 skill meta-tools separately.
+The codebase has 388 total tools if you count the 3 skill meta-tools separately.
 
 ## Skill Inventory
 

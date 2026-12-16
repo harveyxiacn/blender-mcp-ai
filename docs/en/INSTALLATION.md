@@ -76,14 +76,14 @@ Current profile sizes are based on the 2026-03-10 code audit:
 
 | Profile | Modules | Startup/User-Facing Tools | Notes |
 |---------|---------|---------------------------|-------|
-| `minimal` | 4 | 29 | Core scene/object/utility/export only |
-| `skill` | 5 | 32 | Default; adds 3 skill meta-tools |
-| `focused` | 14 | 108 | Static curated set |
-| `standard` | 23 | 165 | Broader daily-use coverage |
-| `extended` | 27 | 194 | Adds physics and batch modules |
-| `full` | 50 | 356 | All user-facing modules |
+| `minimal` | 8 | 43 | Core scene/object/utility/export only |
+| `skill` | 9 | 46 | Default; adds 3 skill meta-tools |
+| `focused` | 19 | 132 | Static curated set |
+| `standard` | 30 | 194 | Broader daily-use coverage |
+| `extended` | 34 | 223 | Adds physics and batch modules |
+| `full` | 57 | 385 | All user-facing modules |
 
-The repository contains 380 total tools if you include the 3 skill meta-tools.
+The repository contains 388 total tools if you include the 3 skill meta-tools.
 
 ## 6. Verify
 

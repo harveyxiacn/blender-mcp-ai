@@ -174,6 +174,7 @@ def handle_bevel(params: dict[str, Any]) -> dict[str, Any]:
     segments = params.get("segments", 1)
     profile = params.get("profile", 0.5)
     affect = params.get("affect", "EDGES")
+    clamp_overlap = params.get("clamp_overlap", True)
 
     obj = bpy.data.objects.get(object_name)
     if not obj or obj.type != "MESH":
@@ -182,15 +183,38 @@ def handle_bevel(params: dict[str, Any]) -> dict[str, Any]:
             "error": {"code": "INVALID_OBJECT", "message": "Object not found or is not a mesh"},
         }
 
+    # Auto-clamp the bevel width to a fraction of the smallest bounding-box
+    # dimension so it cannot self-intersect / flip the geometry.
+    requested_width = width
+    if clamp_overlap:
+        dims = [d for d in obj.dimensions if d > 1e-6]
+        if dims:
+            max_width = min(dims) * 0.45
+            if width > max_width:
+                width = max_width
+
     # Ensure in edit mode
     bpy.context.view_layer.objects.active = obj
     if bpy.context.mode != "EDIT_MESH":
         bpy.ops.object.mode_set(mode="EDIT")
 
-    bpy.ops.mesh.bevel(offset=width, segments=segments, profile=profile, affect=affect)
+    bpy.ops.mesh.bevel(
+        offset=width,
+        segments=segments,
+        profile=profile,
+        affect=affect,
+        clamp_overlap=bool(clamp_overlap),
+    )
 
     ensure_object_mode()
-    return {"success": True, "data": {}}
+    return {
+        "success": True,
+        "data": {
+            "width": width,
+            "requested_width": requested_width,
+            "clamped": width != requested_width,
+        },
+    }
 
 
 def handle_modifier_add(params: dict[str, Any]) -> dict[str, Any]:
@@ -1393,8 +1417,16 @@ def handle_smart_subdivide(params: dict[str, Any]) -> dict[str, Any]:
 
         bm = bmesh.from_edit_mesh(obj.data)
 
-        # Get or create crease layer
-        crease_layer = bm.edges.layers.crease.verify()
+        # Get or create crease layer (Blender 5.x: float attribute "crease_edge")
+        layers = bm.edges.layers
+        crease_layer = None
+        if getattr(layers, "crease", None) is not None:
+            try:
+                crease_layer = layers.crease.verify()
+            except Exception:
+                crease_layer = None
+        if crease_layer is None:
+            crease_layer = layers.float.get("crease_edge") or layers.float.new("crease_edge")
 
         # Set angle threshold based on quality
         angle_threshold = {1: 60, 2: 45, 3: 30, 4: 20, 5: 10}.get(quality, 30)
