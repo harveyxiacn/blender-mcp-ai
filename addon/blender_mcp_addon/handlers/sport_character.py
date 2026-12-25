@@ -462,7 +462,12 @@ def handle_create_character(params: dict[str, Any]) -> dict[str, Any]:
     # ========== Unified Vertical Landmarks (foot bottom = 0.0, head top = height) ==========
     head_diam = height / max(2.2, ratio)
     head_r_z = head_diam * 0.5
-    head_r_x = head_r_z * (config["head_scale"][0] / max(0.1, config["head_scale"][2])) * config["face_roundness"] * 0.85
+    head_r_x = (
+        head_r_z
+        * (config["head_scale"][0] / max(0.1, config["head_scale"][2]))
+        * config["face_roundness"]
+        * 0.85
+    )
     head_r_y = head_r_z * (config["head_scale"][1] / max(0.1, config["head_scale"][2])) * 0.92
     head_radius = head_r_z  # Reference radius for facial offsets
     head_z = height - head_r_z
@@ -655,7 +660,9 @@ def handle_create_character(params: dict[str, Any]) -> dict[str, Any]:
     created_parts.append(f"{name}_Body")
 
     # ========== Arms ==========
-    arm_thickness = max(0.032, config["limb_thickness"] * scale_factor * 0.42 * build_mod["limb_thick"])
+    arm_thickness = max(
+        0.032, config["limb_thickness"] * scale_factor * 0.42 * build_mod["limb_thick"]
+    )
     arm_length = torso_h * 0.56
 
     for side, x_mult in [("R", 1), ("L", -1)]:
@@ -706,7 +713,9 @@ def handle_create_character(params: dict[str, Any]) -> dict[str, Any]:
     created_parts.append(f"{name}_Arms")
 
     # ========== Legs (continuous landmark alignment: hip -> knee -> ankle -> shoe at z=0) ==========
-    leg_thickness = max(0.042, config["limb_thickness"] * scale_factor * 0.52 * build_mod["limb_thick"])
+    leg_thickness = max(
+        0.042, config["limb_thickness"] * scale_factor * 0.52 * build_mod["limb_thick"]
+    )
 
     for side, x_mult in [("R", 1), ("L", -1)]:
         leg_x = x_mult * body_width * 0.48
@@ -851,7 +860,9 @@ def handle_create_character(params: dict[str, Any]) -> dict[str, Any]:
                 part_obj.parent = armature_obj
                 part_obj.parent_type = "BONE"
                 part_obj.parent_bone = bone_name
-                bone_world = armature_obj.matrix_world @ armature_obj.data.bones[bone_name].matrix_local
+                bone_world = (
+                    armature_obj.matrix_world @ armature_obj.data.bones[bone_name].matrix_local
+                )
                 # Blender BONE parenting uses bone tail (+Y in bone local space) as origin
                 from mathutils import Matrix as _Mat
 
@@ -1265,7 +1276,9 @@ def handle_create_uniform(params: dict[str, Any]) -> dict[str, Any]:
 
         thigh_r = bpy.data.objects.get(f"{character_name}_Thigh_R")
         if thigh_r:
-            shorts_z = float(thigh_r.matrix_world.translation.z) + float(thigh_r.dimensions.z) * 0.18
+            shorts_z = (
+                float(thigh_r.matrix_world.translation.z) + float(thigh_r.dimensions.z) * 0.18
+            )
             shorts_h = max(0.14, float(thigh_r.dimensions.z) * 0.72)
         else:
             shorts_z = body_loc[2] - body_dims[2] * 0.55

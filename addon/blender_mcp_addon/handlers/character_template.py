@@ -632,7 +632,7 @@ def handle_hair_create(params: dict[str, Any]) -> dict[str, Any]:
                 arch = math.sin(t * math.pi) * rz * 0.18 * volume
                 px = base_x + math.cos(angle) * rx * out_scale * t * volume
                 py = base_y + math.sin(angle) * ry * out_scale * t * volume
-                pz = base_z + arch + drop * (t ** 1.4)
+                pz = base_z + arch + drop * (t**1.4)
                 spline.points[k].co = (px, py, pz, 1.0)
                 spline.points[k].radius = max(0.08, (1.0 - t) ** 0.85)
 
@@ -644,7 +644,10 @@ def handle_hair_create(params: dict[str, Any]) -> dict[str, Any]:
         # Bald - no hair needed
         pass
 
-    return {"success": True, "data": {"hair_style": hair_style, "hair_object": f"{character_name}_Hair"}}
+    return {
+        "success": True,
+        "data": {"hair_style": hair_style, "hair_object": f"{character_name}_Hair"},
+    }
 
 
 def handle_accessory_add(params: dict[str, Any]) -> dict[str, Any]:

@@ -1754,8 +1754,13 @@ def handle_hair_clumps(params: dict[str, Any]) -> dict[str, Any]:
                 tie_mat = Matrix.Translation(tie_pos) @ Matrix.Rotation(math.radians(-35.0), 4, "X")
                 tie_bm = bmesh.new()
                 bmesh.ops.create_cone(
-                    tie_bm, cap_ends=True, cap_tris=False, segments=16,
-                    radius1=r_average * 0.28, radius2=r_average * 0.24, depth=r_average * 0.16,
+                    tie_bm,
+                    cap_ends=True,
+                    cap_tris=False,
+                    segments=16,
+                    radius1=r_average * 0.28,
+                    radius2=r_average * 0.24,
+                    depth=r_average * 0.16,
                     matrix=tie_mat,
                 )
                 for f in tie_bm.faces:
@@ -1763,7 +1768,9 @@ def handle_hair_clumps(params: dict[str, Any]) -> dict[str, Any]:
                 tie_mesh = bpy.data.meshes.new(_unique_object_name(f"{base_name}_HairTie"))
                 tie_bm.to_mesh(tie_mesh)
                 tie_bm.free()
-                tie_mat_shader = _make_material(f"{base_name}_HairTieMat", [0.62, 0.12, 0.12], roughness=0.45)
+                tie_mat_shader = _make_material(
+                    f"{base_name}_HairTieMat", [0.62, 0.12, 0.12], roughness=0.45
+                )
                 tie_mesh.materials.append(tie_mat_shader)
                 tie_obj = bpy.data.objects.new(tie_mesh.name, tie_mesh)
                 collection.objects.link(tie_obj)
@@ -1777,14 +1784,33 @@ def handle_hair_clumps(params: dict[str, Any]) -> dict[str, Any]:
                     steps = 10
                     for k in range(steps):
                         t = k / (steps - 1)
-                        arch_z = math.sin(min(1.0, t * 2.2) * math.pi * 0.5) * r_average * 1.15 - tail_len * (t ** 1.35)
-                        arch_y = r_average * (0.35 + 2.4 * (t ** 0.75)) + spread * r_average * math.sin(ang) * t * 4.0
-                        arch_x = spread * r_average * math.cos(ang) * (0.3 + 4.8 * t) + math.sin(t * math.pi * 1.6 + ang) * r_average * 0.22
-                        tail_pts.append(Vector((tie_pos.x + arch_x, tie_pos.y + arch_y, tie_pos.z + arch_z)))
-                        tail_rads.append(0.0 if k == steps - 1 else max(0.002, r_average * 0.18 * ((1.0 - t) ** 0.75)))
+                        arch_z = math.sin(
+                            min(1.0, t * 2.2) * math.pi * 0.5
+                        ) * r_average * 1.15 - tail_len * (t**1.35)
+                        arch_y = (
+                            r_average * (0.35 + 2.4 * (t**0.75))
+                            + spread * r_average * math.sin(ang) * t * 4.0
+                        )
+                        arch_x = (
+                            spread * r_average * math.cos(ang) * (0.3 + 4.8 * t)
+                            + math.sin(t * math.pi * 1.6 + ang) * r_average * 0.22
+                        )
+                        tail_pts.append(
+                            Vector((tie_pos.x + arch_x, tie_pos.y + arch_y, tie_pos.z + arch_z))
+                        )
+                        tail_rads.append(
+                            0.0
+                            if k == steps - 1
+                            else max(0.002, r_average * 0.18 * ((1.0 - t) ** 0.75))
+                        )
                     _add_sweep_to_bmesh(
-                        strands_bm, tail_pts, tail_rads,
-                        profile="ellipse", aspect=0.72, segments=strand_segments, cap_ends=True,
+                        strands_bm,
+                        tail_pts,
+                        tail_rads,
+                        profile="ellipse",
+                        aspect=0.72,
+                        segments=strand_segments,
+                        cap_ends=True,
                     )
                     actual_strand_count += 1
             strands_obj = _mesh_from_bmesh(
@@ -2432,10 +2458,10 @@ def handle_stylized_head(params: dict[str, Any]) -> dict[str, Any]:
         (0.000, -0.018, -0.095, 0.050, 0.062),  # lower jaw
         (0.000, -0.012, -0.058, 0.072, 0.084),  # cheeks/mouth
         (0.000, -0.008, -0.015, 0.082, 0.094),  # cheekbones/nose
-        (0.000, -0.004, 0.028, 0.084, 0.098),   # eye line/temples
-        (0.000, 0.002, 0.072, 0.082, 0.096),    # forehead
-        (0.000, 0.008, 0.108, 0.068, 0.082),    # upper crown
-        (0.000, 0.010, 0.128, 0.036, 0.044),    # crown top
+        (0.000, -0.004, 0.028, 0.084, 0.098),  # eye line/temples
+        (0.000, 0.002, 0.072, 0.082, 0.096),  # forehead
+        (0.000, 0.008, 0.108, 0.068, 0.082),  # upper crown
+        (0.000, 0.010, 0.128, 0.036, 0.044),  # crown top
     ]
     segs = 28
     rings: list[list[Any]] = []
@@ -2469,10 +2495,9 @@ def handle_stylized_head(params: dict[str, Any]) -> dict[str, Any]:
 
     # Ears
     for side in (-1.0, 1.0):
-        emat = (
-            Matrix.Translation(Vector((center.x + side * 0.084 * s, center.y + 0.004 * s, center.z + 0.008 * s)))
-            @ Matrix.Diagonal(Vector((0.012 * s, 0.018 * s, 0.030 * s, 1.0)))
-        )
+        emat = Matrix.Translation(
+            Vector((center.x + side * 0.084 * s, center.y + 0.004 * s, center.z + 0.008 * s))
+        ) @ Matrix.Diagonal(Vector((0.012 * s, 0.018 * s, 0.030 * s, 1.0)))
         bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=1.0, matrix=emat)
 
     head_name = _unique_object_name(base_name)
@@ -2507,8 +2532,12 @@ def handle_stylized_head(params: dict[str, Any]) -> dict[str, Any]:
         # Sclera
         before = set(eye_bm.faces)
         bmesh.ops.create_uvsphere(
-            eye_bm, u_segments=16, v_segments=12, radius=1.0,
-            matrix=Matrix.Translation((ex, ey, ez)) @ Matrix.Diagonal((0.014 * s, 0.008 * s, 0.012 * s, 1.0)),
+            eye_bm,
+            u_segments=16,
+            v_segments=12,
+            radius=1.0,
+            matrix=Matrix.Translation((ex, ey, ez))
+            @ Matrix.Diagonal((0.014 * s, 0.008 * s, 0.012 * s, 1.0)),
         )
         for f in eye_bm.faces:
             if f not in before:
@@ -2517,8 +2546,12 @@ def handle_stylized_head(params: dict[str, Any]) -> dict[str, Any]:
         # Iris
         before = set(eye_bm.faces)
         bmesh.ops.create_uvsphere(
-            eye_bm, u_segments=14, v_segments=10, radius=1.0,
-            matrix=Matrix.Translation((ex, ey - 0.005 * s, ez)) @ Matrix.Diagonal((0.0085 * s, 0.005 * s, 0.0095 * s, 1.0)),
+            eye_bm,
+            u_segments=14,
+            v_segments=10,
+            radius=1.0,
+            matrix=Matrix.Translation((ex, ey - 0.005 * s, ez))
+            @ Matrix.Diagonal((0.0085 * s, 0.005 * s, 0.0095 * s, 1.0)),
         )
         for f in eye_bm.faces:
             if f not in before:
@@ -2527,7 +2560,8 @@ def handle_stylized_head(params: dict[str, Any]) -> dict[str, Any]:
         # Upper lash/brow arc
         before = set(eye_bm.faces)
         bmesh.ops.create_cube(
-            eye_bm, size=1.0,
+            eye_bm,
+            size=1.0,
             matrix=Matrix.Translation((ex, ey - 0.006 * s, ez + 0.014 * s))
             @ Matrix.Rotation(math.radians(side * -8.0), 4, "Y")
             @ Matrix.Diagonal((0.028 * s, 0.006 * s, 0.004 * s, 1.0)),
@@ -2573,7 +2607,15 @@ def handle_stylized_head(params: dict[str, Any]) -> dict[str, Any]:
             m_rings.append(ring)
         for ri in range(len(m_rings) - 1):
             for i in range(len(m_rings[ri]) - 1):
-                _safe_face(mbm, (m_rings[ri][i], m_rings[ri][i + 1], m_rings[ri + 1][i + 1], m_rings[ri + 1][i]))
+                _safe_face(
+                    mbm,
+                    (
+                        m_rings[ri][i],
+                        m_rings[ri][i + 1],
+                        m_rings[ri + 1][i + 1],
+                        m_rings[ri + 1][i],
+                    ),
+                )
         for f in mbm.faces:
             f.smooth = True
         mask_name = _unique_object_name(f"{base_name}_Mask")
@@ -2607,7 +2649,13 @@ def handle_drape(params: dict[str, Any]) -> dict[str, Any]:
     top_radius = max(0.02, _safe_float(params.get("top_radius"), 0.16))
     bottom_radius = max(0.03, _safe_float(params.get("bottom_radius"), 0.34))
     length = max(0.05, _safe_float(params.get("length"), 0.95))
-    arc_deg = max(30.0, min(360.0, _safe_float(params.get("arc_deg"), 170.0 if drape_type in {"cape", "cloak"} else 360.0)))
+    arc_deg = max(
+        30.0,
+        min(
+            360.0,
+            _safe_float(params.get("arc_deg"), 170.0 if drape_type in {"cape", "cloak"} else 360.0),
+        ),
+    )
     center_angle_deg = _safe_float(params.get("center_angle_deg"), 90.0)  # +Y = back
     fold_count = _safe_int(params.get("fold_count"), 7, 0, 32)
     fold_depth = max(0.0, _safe_float(params.get("fold_depth"), 0.022))
@@ -2630,13 +2678,13 @@ def handle_drape(params: dict[str, Any]) -> dict[str, Any]:
         t = vi / v_segs
         r_base = top_radius * (1.0 - t) + bottom_radius * t
         z = top_center.z - length * t
-        back_drift = sway_y * (t ** 1.45)
+        back_drift = sway_y * (t**1.45)
         row: list[Any] = []
         u_count = u_segs if closed else u_segs + 1
         for ui in range(u_count):
             u = ui / u_segs
             ang = start_rad + span_rad * u
-            fold = fold_depth * (t ** 0.85) * math.sin(u * math.tau * fold_count)
+            fold = fold_depth * (t**0.85) * math.sin(u * math.tau * fold_count)
             r = r_base + fold
             px = top_center.x + r * math.cos(ang)
             py = top_center.y + r * math.sin(ang) + back_drift
@@ -2709,7 +2757,9 @@ def handle_armor_piece(params: dict[str, Any]) -> dict[str, Any]:
                 grid.append(row)
             for vi in range(v_n):
                 for ui in range(u_n):
-                    _safe_face(bm, (grid[vi][ui], grid[vi][ui + 1], grid[vi + 1][ui + 1], grid[vi + 1][ui]))
+                    _safe_face(
+                        bm, (grid[vi][ui], grid[vi][ui + 1], grid[vi + 1][ui + 1], grid[vi + 1][ui])
+                    )
     elif piece_type in {"greave", "bracer"}:
         # Tapered contoured shin/forearm armor shell
         h = 0.36 * s if piece_type == "greave" else 0.22 * s
@@ -2717,17 +2767,27 @@ def handle_armor_piece(params: dict[str, Any]) -> dict[str, Any]:
         r_top = 0.062 * s if piece_type == "greave" else 0.044 * s
         segs = 20
         rings = []
-        for k, (zt, rf) in enumerate([(0.0, r_bot), (0.35, r_bot * 1.08), (0.75, r_top * 1.04), (1.0, r_top)]):
+        for k, (zt, rf) in enumerate(
+            [(0.0, r_bot), (0.35, r_bot * 1.08), (0.75, r_top * 1.04), (1.0, r_top)]
+        ):
             ring = []
             for i in range(segs):
                 ang = math.tau * i / segs
                 # Pointed front crest on greave top
-                crest = (0.028 * s * max(0.0, -math.sin(ang))) if (k == 3 and piece_type == "greave") else 0.0
-                ring.append(bm.verts.new((
-                    location.x + rf * math.cos(ang),
-                    location.y + rf * 1.08 * math.sin(ang),
-                    location.z + zt * h + crest,
-                )))
+                crest = (
+                    (0.028 * s * max(0.0, -math.sin(ang)))
+                    if (k == 3 and piece_type == "greave")
+                    else 0.0
+                )
+                ring.append(
+                    bm.verts.new(
+                        (
+                            location.x + rf * math.cos(ang),
+                            location.y + rf * 1.08 * math.sin(ang),
+                            location.z + zt * h + crest,
+                        )
+                    )
+                )
             rings.append(ring)
         _bridge_rings(bm, rings)
     elif piece_type == "boot":
@@ -2745,7 +2805,15 @@ def handle_armor_piece(params: dict[str, Any]) -> dict[str, Any]:
             ring = []
             for i in range(segs):
                 ang = math.tau * i / segs
-                ring.append(bm.verts.new((location.x + ox + rx * math.cos(ang), location.y + oy + ry * math.sin(ang), location.z + oz)))
+                ring.append(
+                    bm.verts.new(
+                        (
+                            location.x + ox + rx * math.cos(ang),
+                            location.y + oy + ry * math.sin(ang),
+                            location.z + oz,
+                        )
+                    )
+                )
             rings.append(ring)
         _bridge_rings(bm, rings)
         v_bot = bm.verts.new((location.x, location.y - 0.025 * s, location.z))
@@ -2755,8 +2823,12 @@ def handle_armor_piece(params: dict[str, Any]) -> dict[str, Any]:
     else:
         # Sculpted knee guard dome
         bmesh.ops.create_uvsphere(
-            bm, u_segments=16, v_segments=10, radius=1.0,
-            matrix=Matrix.Translation(location) @ Matrix.Diagonal((0.052 * s, 0.036 * s, 0.062 * s, 1.0)),
+            bm,
+            u_segments=16,
+            v_segments=10,
+            radius=1.0,
+            matrix=Matrix.Translation(location)
+            @ Matrix.Diagonal((0.052 * s, 0.036 * s, 0.062 * s, 1.0)),
         )
 
     for f in bm.faces:

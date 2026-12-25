@@ -124,7 +124,9 @@ def handle_submit(params: dict[str, Any]) -> dict[str, Any]:
             # Local rendering: mark honestly as running/started (or completed only on sync render)
             CLOUD_CONFIG["jobs"][job_id]["status"] = "running"
             if bpy.app.background:
-                bpy.ops.render.render(animation=(frame_end > frame_start), write_still=(frame_end == frame_start))
+                bpy.ops.render.render(
+                    animation=(frame_end > frame_start), write_still=(frame_end == frame_start)
+                )
                 CLOUD_CONFIG["jobs"][job_id]["status"] = "completed"
                 CLOUD_CONFIG["jobs"][job_id]["progress"] = 100
             else:

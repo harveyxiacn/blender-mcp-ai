@@ -1078,34 +1078,121 @@ ASSET_RECIPES: dict[str, dict[str, Any]] = {
         "default_color": [0.06, 0.26, 0.58],
         "parts": [
             {"shape": "cube", "loc": [0, 0, 0.745], "scale": [1.525, 2.74, 0.03]},
-            {"shape": "cube", "loc": [0, 0, 0.761], "scale": [0.008, 2.72, 0.002], "material": "white"},
-            {"shape": "cube", "loc": [0.752, 0, 0.761], "scale": [0.02, 2.74, 0.002], "material": "white"},
-            {"shape": "cube", "loc": [-0.752, 0, 0.761], "scale": [0.02, 2.74, 0.002], "material": "white"},
-            {"shape": "cube", "loc": [0, 1.36, 0.761], "scale": [1.525, 0.02, 0.002], "material": "white"},
-            {"shape": "cube", "loc": [0, -1.36, 0.761], "scale": [1.525, 0.02, 0.002], "material": "white"},
-            {"shape": "cube", "loc": [0, 0, 0.836], "scale": [1.66, 0.006, 0.145], "material": "dark"},
-            {"shape": "cube", "loc": [0, 0, 0.912], "scale": [1.66, 0.010, 0.014], "material": "white"},
-            {"shape": "cylinder", "loc": [0.83, 0, 0.836], "scale": [0.014, 0.014, 0.17], "material": "metal"},
-            {"shape": "cylinder", "loc": [-0.83, 0, 0.836], "scale": [0.014, 0.014, 0.17], "material": "metal"},
+            {
+                "shape": "cube",
+                "loc": [0, 0, 0.761],
+                "scale": [0.008, 2.72, 0.002],
+                "material": "white",
+            },
+            {
+                "shape": "cube",
+                "loc": [0.752, 0, 0.761],
+                "scale": [0.02, 2.74, 0.002],
+                "material": "white",
+            },
+            {
+                "shape": "cube",
+                "loc": [-0.752, 0, 0.761],
+                "scale": [0.02, 2.74, 0.002],
+                "material": "white",
+            },
+            {
+                "shape": "cube",
+                "loc": [0, 1.36, 0.761],
+                "scale": [1.525, 0.02, 0.002],
+                "material": "white",
+            },
+            {
+                "shape": "cube",
+                "loc": [0, -1.36, 0.761],
+                "scale": [1.525, 0.02, 0.002],
+                "material": "white",
+            },
+            {
+                "shape": "cube",
+                "loc": [0, 0, 0.836],
+                "scale": [1.66, 0.006, 0.145],
+                "material": "dark",
+            },
+            {
+                "shape": "cube",
+                "loc": [0, 0, 0.912],
+                "scale": [1.66, 0.010, 0.014],
+                "material": "white",
+            },
+            {
+                "shape": "cylinder",
+                "loc": [0.83, 0, 0.836],
+                "scale": [0.014, 0.014, 0.17],
+                "material": "metal",
+            },
+            {
+                "shape": "cylinder",
+                "loc": [-0.83, 0, 0.836],
+                "scale": [0.014, 0.014, 0.17],
+                "material": "metal",
+            },
             {"shape": "cube", "loc": [0, 0, 0.71], "scale": [1.34, 2.40, 0.04], "material": "dark"},
-            {"shape": "cylinder", "loc": [0.62, 1.05, 0.36], "scale": [0.028, 0.028, 0.72], "material": "metal"},
-            {"shape": "cylinder", "loc": [-0.62, 1.05, 0.36], "scale": [0.028, 0.028, 0.72], "material": "metal"},
-            {"shape": "cylinder", "loc": [0.62, -1.05, 0.36], "scale": [0.028, 0.028, 0.72], "material": "metal"},
-            {"shape": "cylinder", "loc": [-0.62, -1.05, 0.36], "scale": [0.028, 0.028, 0.72], "material": "metal"},
+            {
+                "shape": "cylinder",
+                "loc": [0.62, 1.05, 0.36],
+                "scale": [0.028, 0.028, 0.72],
+                "material": "metal",
+            },
+            {
+                "shape": "cylinder",
+                "loc": [-0.62, 1.05, 0.36],
+                "scale": [0.028, 0.028, 0.72],
+                "material": "metal",
+            },
+            {
+                "shape": "cylinder",
+                "loc": [0.62, -1.05, 0.36],
+                "scale": [0.028, 0.028, 0.72],
+                "material": "metal",
+            },
+            {
+                "shape": "cylinder",
+                "loc": [-0.62, -1.05, 0.36],
+                "scale": [0.028, 0.028, 0.72],
+                "material": "metal",
+            },
         ],
     },
     "table_tennis_paddle": {
         "default_color": [0.82, 0.10, 0.10],
         "parts": [
-            {"shape": "cylinder", "loc": [0, 0, 0.18], "scale": [0.078, 0.082, 0.012], "rot": [90, 0, 0]},
-            {"shape": "cylinder", "loc": [0, 0.007, 0.18], "scale": [0.076, 0.080, 0.003], "rot": [90, 0, 0], "material": "dark"},
-            {"shape": "cylinder", "loc": [0, 0, 0.055], "scale": [0.014, 0.011, 0.11], "material": "wood"},
+            {
+                "shape": "cylinder",
+                "loc": [0, 0, 0.18],
+                "scale": [0.078, 0.082, 0.012],
+                "rot": [90, 0, 0],
+            },
+            {
+                "shape": "cylinder",
+                "loc": [0, 0.007, 0.18],
+                "scale": [0.076, 0.080, 0.003],
+                "rot": [90, 0, 0],
+                "material": "dark",
+            },
+            {
+                "shape": "cylinder",
+                "loc": [0, 0, 0.055],
+                "scale": [0.014, 0.011, 0.11],
+                "material": "wood",
+            },
         ],
     },
     "table_tennis_ball": {
         "default_color": [0.98, 0.78, 0.15],
         "parts": [
-            {"shape": "uvsphere", "loc": [0, 0, 0.02], "scale": [0.02, 0.02, 0.02], "segments": 24, "rings": 16},
+            {
+                "shape": "uvsphere",
+                "loc": [0, 0, 0.02],
+                "scale": [0.02, 0.02, 0.02],
+                "segments": 24,
+                "rings": 16,
+            },
         ],
     },
     "sport_character": {
@@ -1118,73 +1205,294 @@ ASSET_RECIPES: dict[str, dict[str, Any]] = {
     "lighthouse": {
         "default_color": [0.94, 0.94, 0.96],
         "parts": [
-            {"shape": "cylinder", "loc": [0, 0, 0.25], "scale": [0.92, 0.92, 0.50], "material": "stone"},
-            {"shape": "cylinder", "loc": [0, 0, 0.85], "scale": [0.76, 0.76, 0.72], "material": "white"},
-            {"shape": "cylinder", "loc": [0, 0, 1.55], "scale": [0.70, 0.70, 0.68], "material": "accent"},
-            {"shape": "cylinder", "loc": [0, 0, 2.22], "scale": [0.64, 0.64, 0.66], "material": "white"},
-            {"shape": "cylinder", "loc": [0, 0, 2.86], "scale": [0.58, 0.58, 0.62], "material": "accent"},
-            {"shape": "cylinder", "loc": [0, 0, 3.25], "scale": [0.74, 0.74, 0.14], "material": "dark"},
-            {"shape": "cylinder", "loc": [0, 0, 3.58], "scale": [0.46, 0.46, 0.52], "material": "emissive"},
-            {"shape": "cone", "loc": [0, 0, 4.15], "scale": [0.64, 0.64, 0.68], "material": "accent"},
+            {
+                "shape": "cylinder",
+                "loc": [0, 0, 0.25],
+                "scale": [0.92, 0.92, 0.50],
+                "material": "stone",
+            },
+            {
+                "shape": "cylinder",
+                "loc": [0, 0, 0.85],
+                "scale": [0.76, 0.76, 0.72],
+                "material": "white",
+            },
+            {
+                "shape": "cylinder",
+                "loc": [0, 0, 1.55],
+                "scale": [0.70, 0.70, 0.68],
+                "material": "accent",
+            },
+            {
+                "shape": "cylinder",
+                "loc": [0, 0, 2.22],
+                "scale": [0.64, 0.64, 0.66],
+                "material": "white",
+            },
+            {
+                "shape": "cylinder",
+                "loc": [0, 0, 2.86],
+                "scale": [0.58, 0.58, 0.62],
+                "material": "accent",
+            },
+            {
+                "shape": "cylinder",
+                "loc": [0, 0, 3.25],
+                "scale": [0.74, 0.74, 0.14],
+                "material": "dark",
+            },
+            {
+                "shape": "cylinder",
+                "loc": [0, 0, 3.58],
+                "scale": [0.46, 0.46, 0.52],
+                "material": "emissive",
+            },
+            {
+                "shape": "cone",
+                "loc": [0, 0, 4.15],
+                "scale": [0.64, 0.64, 0.68],
+                "material": "accent",
+            },
         ],
     },
     "bridge": {
         "default_color": [0.58, 0.36, 0.18],
         "parts": [
             {"shape": "cube", "loc": [0, 0, 0.22], "scale": [2.2, 1.35, 0.12], "material": "wood"},
-            {"shape": "cube", "loc": [-0.85, 0, 0.14], "scale": [0.52, 1.32, 0.10], "rot": [0, 14, 0], "material": "wood"},
-            {"shape": "cube", "loc": [0.85, 0, 0.14], "scale": [0.52, 1.32, 0.10], "rot": [0, -14, 0], "material": "wood"},
+            {
+                "shape": "cube",
+                "loc": [-0.85, 0, 0.14],
+                "scale": [0.52, 1.32, 0.10],
+                "rot": [0, 14, 0],
+                "material": "wood",
+            },
+            {
+                "shape": "cube",
+                "loc": [0.85, 0, 0.14],
+                "scale": [0.52, 1.32, 0.10],
+                "rot": [0, -14, 0],
+                "material": "wood",
+            },
             # Side railings & posts
-            {"shape": "cube", "loc": [0, 0.62, 0.62], "scale": [2.4, 0.08, 0.08], "material": "secondary"},
-            {"shape": "cube", "loc": [0, -0.62, 0.62], "scale": [2.4, 0.08, 0.08], "material": "secondary"},
-            {"shape": "cube", "loc": [-1.05, 0.62, 0.42], "scale": [0.10, 0.10, 0.58], "material": "secondary"},
-            {"shape": "cube", "loc": [0.0, 0.62, 0.45], "scale": [0.10, 0.10, 0.54], "material": "secondary"},
-            {"shape": "cube", "loc": [1.05, 0.62, 0.42], "scale": [0.10, 0.10, 0.58], "material": "secondary"},
-            {"shape": "cube", "loc": [-1.05, -0.62, 0.42], "scale": [0.10, 0.10, 0.58], "material": "secondary"},
-            {"shape": "cube", "loc": [0.0, -0.62, 0.45], "scale": [0.10, 0.10, 0.54], "material": "secondary"},
-            {"shape": "cube", "loc": [1.05, -0.62, 0.42], "scale": [0.10, 0.10, 0.58], "material": "secondary"},
+            {
+                "shape": "cube",
+                "loc": [0, 0.62, 0.62],
+                "scale": [2.4, 0.08, 0.08],
+                "material": "secondary",
+            },
+            {
+                "shape": "cube",
+                "loc": [0, -0.62, 0.62],
+                "scale": [2.4, 0.08, 0.08],
+                "material": "secondary",
+            },
+            {
+                "shape": "cube",
+                "loc": [-1.05, 0.62, 0.42],
+                "scale": [0.10, 0.10, 0.58],
+                "material": "secondary",
+            },
+            {
+                "shape": "cube",
+                "loc": [0.0, 0.62, 0.45],
+                "scale": [0.10, 0.10, 0.54],
+                "material": "secondary",
+            },
+            {
+                "shape": "cube",
+                "loc": [1.05, 0.62, 0.42],
+                "scale": [0.10, 0.10, 0.58],
+                "material": "secondary",
+            },
+            {
+                "shape": "cube",
+                "loc": [-1.05, -0.62, 0.42],
+                "scale": [0.10, 0.10, 0.58],
+                "material": "secondary",
+            },
+            {
+                "shape": "cube",
+                "loc": [0.0, -0.62, 0.45],
+                "scale": [0.10, 0.10, 0.54],
+                "material": "secondary",
+            },
+            {
+                "shape": "cube",
+                "loc": [1.05, -0.62, 0.42],
+                "scale": [0.10, 0.10, 0.58],
+                "material": "secondary",
+            },
         ],
     },
     "market_stall": {
         "default_color": [0.90, 0.24, 0.22],
         "parts": [
             {"shape": "cube", "loc": [0, 0, 0.45], "scale": [1.45, 0.85, 0.90], "material": "wood"},
-            {"shape": "cube", "loc": [0, 0, 0.92], "scale": [1.55, 0.95, 0.08], "material": "white"},
-            {"shape": "cylinder", "loc": [-0.66, 0.36, 1.38], "scale": [0.05, 0.05, 0.96], "material": "wood"},
-            {"shape": "cylinder", "loc": [0.66, 0.36, 1.38], "scale": [0.05, 0.05, 0.96], "material": "wood"},
-            {"shape": "cylinder", "loc": [-0.66, -0.36, 1.28], "scale": [0.05, 0.05, 0.76], "material": "wood"},
-            {"shape": "cylinder", "loc": [0.66, -0.36, 1.28], "scale": [0.05, 0.05, 0.76], "material": "wood"},
+            {
+                "shape": "cube",
+                "loc": [0, 0, 0.92],
+                "scale": [1.55, 0.95, 0.08],
+                "material": "white",
+            },
+            {
+                "shape": "cylinder",
+                "loc": [-0.66, 0.36, 1.38],
+                "scale": [0.05, 0.05, 0.96],
+                "material": "wood",
+            },
+            {
+                "shape": "cylinder",
+                "loc": [0.66, 0.36, 1.38],
+                "scale": [0.05, 0.05, 0.96],
+                "material": "wood",
+            },
+            {
+                "shape": "cylinder",
+                "loc": [-0.66, -0.36, 1.28],
+                "scale": [0.05, 0.05, 0.76],
+                "material": "wood",
+            },
+            {
+                "shape": "cylinder",
+                "loc": [0.66, -0.36, 1.28],
+                "scale": [0.05, 0.05, 0.76],
+                "material": "wood",
+            },
             # Striped awning slats
-            {"shape": "cube", "loc": [-0.55, 0, 1.82], "scale": [0.36, 1.08, 0.07], "rot": [12, 0, 0], "material": "primary"},
-            {"shape": "cube", "loc": [-0.18, 0, 1.82], "scale": [0.36, 1.08, 0.07], "rot": [12, 0, 0], "material": "white"},
-            {"shape": "cube", "loc": [0.18, 0, 1.82], "scale": [0.36, 1.08, 0.07], "rot": [12, 0, 0], "material": "primary"},
-            {"shape": "cube", "loc": [0.55, 0, 1.82], "scale": [0.36, 1.08, 0.07], "rot": [12, 0, 0], "material": "white"},
+            {
+                "shape": "cube",
+                "loc": [-0.55, 0, 1.82],
+                "scale": [0.36, 1.08, 0.07],
+                "rot": [12, 0, 0],
+                "material": "primary",
+            },
+            {
+                "shape": "cube",
+                "loc": [-0.18, 0, 1.82],
+                "scale": [0.36, 1.08, 0.07],
+                "rot": [12, 0, 0],
+                "material": "white",
+            },
+            {
+                "shape": "cube",
+                "loc": [0.18, 0, 1.82],
+                "scale": [0.36, 1.08, 0.07],
+                "rot": [12, 0, 0],
+                "material": "primary",
+            },
+            {
+                "shape": "cube",
+                "loc": [0.55, 0, 1.82],
+                "scale": [0.36, 1.08, 0.07],
+                "rot": [12, 0, 0],
+                "material": "white",
+            },
         ],
     },
     "balloon_arch": {
         "default_color": [0.95, 0.32, 0.56],
         "parts": [
-            {"shape": "uvsphere", "loc": [-1.20, 0, 0.25], "scale": [0.26, 0.26, 0.26], "material": "accent"},
-            {"shape": "uvsphere", "loc": [-1.14, 0, 0.72], "scale": [0.26, 0.26, 0.26], "material": "foliage"},
-            {"shape": "uvsphere", "loc": [-0.95, 0, 1.15], "scale": [0.26, 0.26, 0.26], "material": "primary"},
-            {"shape": "uvsphere", "loc": [-0.62, 0, 1.50], "scale": [0.26, 0.26, 0.26], "material": "white"},
-            {"shape": "uvsphere", "loc": [-0.20, 0, 1.72], "scale": [0.26, 0.26, 0.26], "material": "foliage"},
-            {"shape": "uvsphere", "loc": [0.24, 0, 1.72], "scale": [0.26, 0.26, 0.26], "material": "screen"},
-            {"shape": "uvsphere", "loc": [0.65, 0, 1.50], "scale": [0.26, 0.26, 0.26], "material": "primary"},
-            {"shape": "uvsphere", "loc": [0.96, 0, 1.15], "scale": [0.26, 0.26, 0.26], "material": "accent"},
-            {"shape": "uvsphere", "loc": [1.14, 0, 0.72], "scale": [0.26, 0.26, 0.26], "material": "screen"},
-            {"shape": "uvsphere", "loc": [1.20, 0, 0.25], "scale": [0.26, 0.26, 0.26], "material": "foliage"},
+            {
+                "shape": "uvsphere",
+                "loc": [-1.20, 0, 0.25],
+                "scale": [0.26, 0.26, 0.26],
+                "material": "accent",
+            },
+            {
+                "shape": "uvsphere",
+                "loc": [-1.14, 0, 0.72],
+                "scale": [0.26, 0.26, 0.26],
+                "material": "foliage",
+            },
+            {
+                "shape": "uvsphere",
+                "loc": [-0.95, 0, 1.15],
+                "scale": [0.26, 0.26, 0.26],
+                "material": "primary",
+            },
+            {
+                "shape": "uvsphere",
+                "loc": [-0.62, 0, 1.50],
+                "scale": [0.26, 0.26, 0.26],
+                "material": "white",
+            },
+            {
+                "shape": "uvsphere",
+                "loc": [-0.20, 0, 1.72],
+                "scale": [0.26, 0.26, 0.26],
+                "material": "foliage",
+            },
+            {
+                "shape": "uvsphere",
+                "loc": [0.24, 0, 1.72],
+                "scale": [0.26, 0.26, 0.26],
+                "material": "screen",
+            },
+            {
+                "shape": "uvsphere",
+                "loc": [0.65, 0, 1.50],
+                "scale": [0.26, 0.26, 0.26],
+                "material": "primary",
+            },
+            {
+                "shape": "uvsphere",
+                "loc": [0.96, 0, 1.15],
+                "scale": [0.26, 0.26, 0.26],
+                "material": "accent",
+            },
+            {
+                "shape": "uvsphere",
+                "loc": [1.14, 0, 0.72],
+                "scale": [0.26, 0.26, 0.26],
+                "material": "screen",
+            },
+            {
+                "shape": "uvsphere",
+                "loc": [1.20, 0, 0.25],
+                "scale": [0.26, 0.26, 0.26],
+                "material": "foliage",
+            },
         ],
     },
     "fruit_tree": {
         "default_color": [0.20, 0.66, 0.24],
         "parts": [
-            {"shape": "cylinder", "loc": [0, 0, 0.55], "scale": [0.16, 0.16, 1.10], "material": "wood"},
-            {"shape": "uvsphere", "loc": [0, 0, 1.55], "scale": [0.76, 0.76, 0.72], "material": "primary"},
-            {"shape": "uvsphere", "loc": [0.45, -0.45, 1.55], "scale": [0.13, 0.13, 0.13], "material": "accent"},
-            {"shape": "uvsphere", "loc": [-0.42, -0.48, 1.38], "scale": [0.13, 0.13, 0.13], "material": "accent"},
-            {"shape": "uvsphere", "loc": [0.12, -0.62, 1.78], "scale": [0.13, 0.13, 0.13], "material": "accent"},
-            {"shape": "uvsphere", "loc": [-0.30, 0.50, 1.62], "scale": [0.13, 0.13, 0.13], "material": "accent"},
+            {
+                "shape": "cylinder",
+                "loc": [0, 0, 0.55],
+                "scale": [0.16, 0.16, 1.10],
+                "material": "wood",
+            },
+            {
+                "shape": "uvsphere",
+                "loc": [0, 0, 1.55],
+                "scale": [0.76, 0.76, 0.72],
+                "material": "primary",
+            },
+            {
+                "shape": "uvsphere",
+                "loc": [0.45, -0.45, 1.55],
+                "scale": [0.13, 0.13, 0.13],
+                "material": "accent",
+            },
+            {
+                "shape": "uvsphere",
+                "loc": [-0.42, -0.48, 1.38],
+                "scale": [0.13, 0.13, 0.13],
+                "material": "accent",
+            },
+            {
+                "shape": "uvsphere",
+                "loc": [0.12, -0.62, 1.78],
+                "scale": [0.13, 0.13, 0.13],
+                "material": "accent",
+            },
+            {
+                "shape": "uvsphere",
+                "loc": [-0.30, 0.50, 1.62],
+                "scale": [0.13, 0.13, 0.13],
+                "material": "accent",
+            },
         ],
     },
 }
@@ -1546,8 +1854,8 @@ def _build_organic_character_bmesh(
         ((0.0, -0.012, 1.365), 0.128, 0.136),  # cheeks
         ((0.0, -0.010, 1.445), 0.138, 0.145),  # eyes/temples
         ((0.0, -0.004, 1.535), 0.132, 0.138),  # forehead
-        ((0.0, 0.002, 1.615), 0.105, 0.112),   # upper crown
-        ((0.0, 0.004, 1.665), 0.055, 0.062),   # top
+        ((0.0, 0.002, 1.615), 0.105, 0.112),  # upper crown
+        ((0.0, 0.004, 1.665), 0.055, 0.062),  # top
     ]
     _add_loft_tube(bm, head_sections, segs, asset_transform, 2, smooth)
 
@@ -1563,14 +1871,18 @@ def _build_organic_character_bmesh(
 
     # Inset eyes (nested flush into facial surface, not bulging spheres)
     for side in (-1.0, 1.0):
-        eye_mat = asset_transform @ _matrix([side * 0.048, -0.136, 1.445], [0, 0, 0], [0.022, 0.012, 0.025])
+        eye_mat = asset_transform @ _matrix(
+            [side * 0.048, -0.136, 1.445], [0, 0, 0], [0.022, 0.012, 0.025]
+        )
         before = set(bm.faces)
         bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=10, radius=1.0, matrix=eye_mat)
         for f in bm.faces:
             if f not in before:
                 f.material_index = 4
                 f.smooth = smooth
-        pupil_mat = asset_transform @ _matrix([side * 0.048, -0.145, 1.445], [0, 0, 0], [0.012, 0.008, 0.015])
+        pupil_mat = asset_transform @ _matrix(
+            [side * 0.048, -0.145, 1.445], [0, 0, 0], [0.012, 0.008, 0.015]
+        )
         before = set(bm.faces)
         bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=1.0, matrix=pupil_mat)
         for f in bm.faces:
@@ -1591,10 +1903,10 @@ def _build_organic_character_bmesh(
 
         # Lower thigh + knee + calf (skin)
         leg_sections = [
-            ((lx, 0.0, 0.16), 0.044, 0.048),   # ankle/sock top
-            ((lx, 0.006, 0.30), 0.056, 0.060), # calf
-            ((lx, -0.004, 0.43), 0.054, 0.058),# knee
-            ((lx, 0.0, 0.58), 0.072, 0.075),   # upper thigh (inside shorts cuff)
+            ((lx, 0.0, 0.16), 0.044, 0.048),  # ankle/sock top
+            ((lx, 0.006, 0.30), 0.056, 0.060),  # calf
+            ((lx, -0.004, 0.43), 0.054, 0.058),  # knee
+            ((lx, 0.0, 0.58), 0.072, 0.075),  # upper thigh (inside shorts cuff)
         ]
         _add_loft_tube(bm, leg_sections, segs, asset_transform, 2, smooth)
 
@@ -1625,19 +1937,30 @@ def _build_organic_character_bmesh(
         # Arm + forearm + hand
         arm_sections = [
             ((side * 0.225, 0.0, 1.05), 0.048, 0.048),
-            ((side * 0.265, 0.006, 0.93), 0.044, 0.044),   # elbow
+            ((side * 0.265, 0.006, 0.93), 0.044, 0.044),  # elbow
             ((side * 0.295, -0.015, 0.80), 0.038, 0.038),  # forearm
             ((side * 0.310, -0.025, 0.72), 0.030, 0.026),  # wrist
             ((side * 0.318, -0.030, 0.66), 0.038, 0.024),  # palm
-            ((side * 0.320, -0.032, 0.625), 0.026, 0.016), # fingers
+            ((side * 0.320, -0.032, 0.625), 0.026, 0.016),  # fingers
         ]
         _add_loft_tube(bm, arm_sections, segs, asset_transform, 2, smooth)
 
     # Optional table tennis paddle in right hand for sport_character
     if is_sport:
-        paddle_blade = asset_transform @ _matrix([0.33, -0.095, 0.66], [78, 0, -15], [0.075, 0.080, 0.012])
+        paddle_blade = asset_transform @ _matrix(
+            [0.33, -0.095, 0.66], [78, 0, -15], [0.075, 0.080, 0.012]
+        )
         before = set(bm.faces)
-        bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=20, radius1=1.0, radius2=1.0, depth=1.0, matrix=paddle_blade)
+        bmesh.ops.create_cone(
+            bm,
+            cap_ends=True,
+            cap_tris=False,
+            segments=20,
+            radius1=1.0,
+            radius2=1.0,
+            depth=1.0,
+            matrix=paddle_blade,
+        )
         for f in bm.faces:
             if f not in before:
                 f.material_index = 5
@@ -2256,9 +2579,8 @@ def handle_build(params: dict[str, Any]) -> dict[str, Any]:
                             pcy = (pl.y + ph.y) * 0.5
                             phw = max(0.25, (ph.x - pl.x) * 0.5)
                             phd = max(0.25, (ph.y - pl.y) * 0.5)
-                            if (
-                                abs(cx - pcx) < (half_w + phw + margin)
-                                and abs(cy - pcy) < (half_d + phd + margin)
+                            if abs(cx - pcx) < (half_w + phw + margin) and abs(cy - pcy) < (
+                                half_d + phd + margin
                             ):
                                 collided = True
                                 break

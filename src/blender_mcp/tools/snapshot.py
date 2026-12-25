@@ -93,9 +93,7 @@ class SnapshotMultiviewInput(BaseModel):
     output_dir: str | None = Field(
         default=None, description="Directory for the PNGs (temp dir if omitted)"
     )
-    return_image: bool = Field(
-        default=True, description="Also return every view as an MCP image"
-    )
+    return_image: bool = Field(default=True, description="Also return every view as an MCP image")
 
 
 def register_snapshot_tools(mcp: FastMCP, server: BlenderMCPServer) -> None:
@@ -211,9 +209,7 @@ def register_snapshot_tools(mcp: FastMCP, server: BlenderMCPServer) -> None:
             data = result.get("data", {})
             files = data.get("files", [])
             lines = [f"- {f.get('view')}: {f.get('path')}" for f in files]
-            text = (
-                f"Multi-view snapshots saved to {data.get('output_dir')}:\n" + "\n".join(lines)
-            )
+            text = f"Multi-view snapshots saved to {data.get('output_dir')}:\n" + "\n".join(lines)
             return _with_images(text, [f.get("path") for f in files], params.return_image)
         error = result.get("error", {})
         return f"Multi-view snapshot failed: {error.get('message', 'Unknown error')}"
