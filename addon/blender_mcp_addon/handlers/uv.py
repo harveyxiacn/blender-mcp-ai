@@ -273,7 +273,13 @@ def handle_analyze(params: dict[str, Any]) -> dict[str, Any]:
     densities = []
 
     # Collect per-face UV polygons and triangulated 2D AABBs for overlap + island detection
-    face_uv_tris: list[tuple[int, tuple[float, float, float, float], list[tuple[tuple[float, float], tuple[float, float], tuple[float, float]]]]] = []
+    face_uv_tris: list[
+        tuple[
+            int,
+            tuple[float, float, float, float],
+            list[tuple[tuple[float, float], tuple[float, float], tuple[float, float]]],
+        ]
+    ] = []
     uv_vert_to_faces: dict[tuple[int, int], list[int]] = {}
     face_adj_verts: dict[int, set[int]] = {}
 
@@ -357,22 +363,35 @@ def handle_analyze(params: dict[str, Any]) -> dict[str, Any]:
                     stack.append(nb)
 
     # Real 2D UV overlap detection (strict interior triangle overlap on non-adjacent faces)
-    def _point_in_tri_strict(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float], c: tuple[float, float]) -> bool:
+    def _point_in_tri_strict(
+        p: tuple[float, float],
+        a: tuple[float, float],
+        b: tuple[float, float],
+        c: tuple[float, float],
+    ) -> bool:
         eps = 1e-6
-        def _sign(p1: tuple[float, float], p2: tuple[float, float], p3: tuple[float, float]) -> float:
+
+        def _sign(
+            p1: tuple[float, float], p2: tuple[float, float], p3: tuple[float, float]
+        ) -> float:
             return (p1[0] - p3[0]) * (p2[1] - p3[1]) - (p2[0] - p3[0]) * (p1[1] - p3[1])
+
         d1 = _sign(p, a, b)
         d2 = _sign(p, b, c)
         d3 = _sign(p, c, a)
         return (d1 > eps and d2 > eps and d3 > eps) or (d1 < -eps and d2 < -eps and d3 < -eps)
 
     def _segs_intersect_strict(
-        a1: tuple[float, float], a2: tuple[float, float],
-        b1: tuple[float, float], b2: tuple[float, float],
+        a1: tuple[float, float],
+        a2: tuple[float, float],
+        b1: tuple[float, float],
+        b2: tuple[float, float],
     ) -> bool:
         eps = 1e-6
+
         def _cross(o: tuple[float, float], p: tuple[float, float], q: tuple[float, float]) -> float:
             return (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0])
+
         c1 = _cross(a1, a2, b1)
         c2 = _cross(a1, a2, b2)
         c3 = _cross(b1, b2, a1)

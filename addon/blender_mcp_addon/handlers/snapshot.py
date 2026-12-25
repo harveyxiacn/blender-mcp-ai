@@ -301,9 +301,7 @@ def handle_multiview(params: dict[str, Any]) -> dict[str, Any]:
             path = os.path.join(output_dir, f"{name}.png")
             render.filepath = path
             bpy.ops.render.render(write_still=True)
-            files.append(
-                {"view": name, "path": path, "exists": os.path.exists(path)}
-            )
+            files.append({"view": name, "path": path, "exists": os.path.exists(path)})
     except Exception as e:
         return {"success": False, "error": {"code": "MULTIVIEW_ERROR", "message": str(e)}}
     finally:

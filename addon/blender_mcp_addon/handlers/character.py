@@ -316,7 +316,11 @@ def _add_loft_ring_chain(
 
     if cap_bottom and rings:
         bottom_c = bm.verts.new(
-            (sections[0][0][0], sections[0][0][1], sections[0][0][2] - min(sections[0][1], sections[0][2]) * 0.2)
+            (
+                sections[0][0][0],
+                sections[0][0][1],
+                sections[0][0][2] - min(sections[0][1], sections[0][2]) * 0.2,
+            )
         )
         r0 = rings[0]
         for i in range(segments):
@@ -328,7 +332,11 @@ def _add_loft_ring_chain(
 
     if cap_top and rings:
         top_c = bm.verts.new(
-            (sections[-1][0][0], sections[-1][0][1], sections[-1][0][2] + min(sections[-1][1], sections[-1][2]) * 0.2)
+            (
+                sections[-1][0][0],
+                sections[-1][0][1],
+                sections[-1][0][2] + min(sections[-1][1], sections[-1][2]) * 0.2,
+            )
         )
         r_last = rings[-1]
         for i in range(segments):
@@ -355,17 +363,17 @@ def _create_detailed_body_mesh(
 
     # Central torso + neck + head continuous loft (z from pelvis 0.48H to crown 1.0H)
     torso_head_sections = [
-        ((0.0, 0.0, height * 0.47), 0.145 * w * hip_r, 0.100 * d),        # pelvis bottom
-        ((0.0, 0.0, height * 0.52), 0.165 * w * hip_r, 0.112 * d),        # hips
-        ((0.0, 0.0, height * 0.60), 0.135 * w, 0.095 * d),                # waist
-        ((0.0, 0.0, height * 0.70), 0.168 * w * chest_r, 0.118 * d),      # chest
-        ((0.0, 0.0, height * 0.79), 0.195 * w * sh_r, 0.105 * d),         # shoulders
-        ((0.0, 0.0, height * 0.83), 0.068 * w, 0.064 * d),                # neck base
-        ((0.0, 0.0, height * 0.865), 0.058 * w, 0.058 * d),               # neck top
+        ((0.0, 0.0, height * 0.47), 0.145 * w * hip_r, 0.100 * d),  # pelvis bottom
+        ((0.0, 0.0, height * 0.52), 0.165 * w * hip_r, 0.112 * d),  # hips
+        ((0.0, 0.0, height * 0.60), 0.135 * w, 0.095 * d),  # waist
+        ((0.0, 0.0, height * 0.70), 0.168 * w * chest_r, 0.118 * d),  # chest
+        ((0.0, 0.0, height * 0.79), 0.195 * w * sh_r, 0.105 * d),  # shoulders
+        ((0.0, 0.0, height * 0.83), 0.068 * w, 0.064 * d),  # neck base
+        ((0.0, 0.0, height * 0.865), 0.058 * w, 0.058 * d),  # neck top
         ((0.0, -0.008 * scale, height * 0.885), 0.078 * scale, 0.088 * scale),  # jaw
         ((0.0, -0.010 * scale, height * 0.925), 0.095 * scale, 0.108 * scale),  # cheeks/eyes
         ((0.0, -0.004 * scale, height * 0.965), 0.092 * scale, 0.104 * scale),  # forehead
-        ((0.0, 0.0, height * 0.992), 0.052 * scale, 0.062 * scale),       # crown
+        ((0.0, 0.0, height * 0.992), 0.052 * scale, 0.062 * scale),  # crown
     ]
     _add_loft_ring_chain(bm, torso_head_sections, segments=20, cap_bottom=True, cap_top=True)
 
@@ -376,11 +384,11 @@ def _create_detailed_body_mesh(
         leg_sections = [
             ((lx, -0.035 * scale, height * 0.008), 0.048 * scale, 0.095 * scale),  # foot sole
             ((lx, -0.025 * scale, height * 0.032), 0.046 * scale, 0.082 * scale),  # foot top
-            ((lx, 0.0, height * 0.065), 0.038 * w, 0.042 * d),                     # ankle
-            ((lx, 0.005 * scale, height * 0.175), 0.054 * w, 0.058 * d),           # calf
-            ((lx, -0.004 * scale, height * 0.275), 0.052 * w, 0.056 * d),          # knee
-            ((lx, 0.0, height * 0.385), 0.072 * w * hip_r, 0.075 * d),             # mid thigh
-            ((lx, 0.0, height * 0.495), 0.080 * w * hip_r, 0.082 * d),             # hip socket
+            ((lx, 0.0, height * 0.065), 0.038 * w, 0.042 * d),  # ankle
+            ((lx, 0.005 * scale, height * 0.175), 0.054 * w, 0.058 * d),  # calf
+            ((lx, -0.004 * scale, height * 0.275), 0.052 * w, 0.056 * d),  # knee
+            ((lx, 0.0, height * 0.385), 0.072 * w * hip_r, 0.075 * d),  # mid thigh
+            ((lx, 0.0, height * 0.495), 0.080 * w * hip_r, 0.082 * d),  # hip socket
         ]
         _add_loft_ring_chain(bm, leg_sections, segments=16, cap_bottom=True, cap_top=True)
 
@@ -388,13 +396,41 @@ def _create_detailed_body_mesh(
     shoulder_x = 0.185 * w * sh_r
     for side in (-1.0, 1.0):
         arm_sections = [
-            ((side * (shoulder_x - 0.015 * scale), 0.0, height * 0.785), 0.052 * w, 0.052 * d),  # shoulder
-            ((side * (shoulder_x + 0.045 * scale), 0.0, height * 0.710), 0.046 * w, 0.046 * d),  # upper arm
-            ((side * (shoulder_x + 0.075 * scale), 0.006 * scale, height * 0.635), 0.040 * w, 0.040 * d),  # elbow
-            ((side * (shoulder_x + 0.100 * scale), -0.005 * scale, height * 0.555), 0.036 * w, 0.036 * d),  # forearm
-            ((side * (shoulder_x + 0.115 * scale), -0.008 * scale, height * 0.495), 0.028 * w, 0.024 * d),  # wrist
-            ((side * (shoulder_x + 0.125 * scale), -0.010 * scale, height * 0.450), 0.034 * w, 0.020 * d),  # palm
-            ((side * (shoulder_x + 0.130 * scale), -0.012 * scale, height * 0.425), 0.022 * w, 0.014 * d),  # fingertips
+            (
+                (side * (shoulder_x - 0.015 * scale), 0.0, height * 0.785),
+                0.052 * w,
+                0.052 * d,
+            ),  # shoulder
+            (
+                (side * (shoulder_x + 0.045 * scale), 0.0, height * 0.710),
+                0.046 * w,
+                0.046 * d,
+            ),  # upper arm
+            (
+                (side * (shoulder_x + 0.075 * scale), 0.006 * scale, height * 0.635),
+                0.040 * w,
+                0.040 * d,
+            ),  # elbow
+            (
+                (side * (shoulder_x + 0.100 * scale), -0.005 * scale, height * 0.555),
+                0.036 * w,
+                0.036 * d,
+            ),  # forearm
+            (
+                (side * (shoulder_x + 0.115 * scale), -0.008 * scale, height * 0.495),
+                0.028 * w,
+                0.024 * d,
+            ),  # wrist
+            (
+                (side * (shoulder_x + 0.125 * scale), -0.010 * scale, height * 0.450),
+                0.034 * w,
+                0.020 * d,
+            ),  # palm
+            (
+                (side * (shoulder_x + 0.130 * scale), -0.012 * scale, height * 0.425),
+                0.022 * w,
+                0.014 * d,
+            ),  # fingertips
         ]
         _add_loft_ring_chain(bm, arm_sections, segments=14, cap_bottom=True, cap_top=True)
 
